@@ -1,0 +1,60 @@
+# lichess-bot configuration template for Strategos.
+#
+# 1. Copy this file:    cp lichess/config.example.yml lichess/config.yml
+# 2. Replace YOUR_OAUTH_TOKEN_HERE with a personal token whose scope is
+#    `bot:play` from https://lichess.org/account/oauth/token.
+# 3. lichess/config.yml is git-ignored on purpose — never commit your token.
+# 4. Edit `engine.dir` to the absolute path of this repo's `engine/`.
+# 5. Run:                python3 lichess-bot.py --config ../lichess/config.yml
+#
+# The fields below mirror lichess-bot's official schema; see
+# https://github.com/lichess-bot-devs/lichess-bot for the full list.
+
+token: "YOUR_OAUTH_TOKEN_HERE"
+
+url: "https://lichess.org/"
+
+engine:
+  dir: "../engine"          # path to the directory that holds engine_uci
+  name: "engine_uci"        # binary name (Strategos UCI wrapper)
+  protocol: "uci"
+  ponder: false             # Strategos does not support pondering
+  working_dir: "../engine"  # so any future code can find Titans.bin
+
+  # No UCI options need to be set; the engine has no spin/check options.
+  uci_options: {}
+
+  # Strategos has no built-in opening book wired through UCI (the existing
+  # Polyglot reader runs only in the interactive CLI). Let lichess-bot
+  # supply book moves if you want them in bot games:
+  polyglot:
+    enabled: true
+    book:
+      standard:
+        - "../engine/Titans.bin"
+    min_weight: 1
+    selection: "weighted_random"
+    max_depth: 8
+
+challenge:
+  concurrency: 1
+  sort_by: "best"
+  accept_bot: true
+  only_bot: false
+  max_increment: 30
+  min_increment: 0
+  max_base: 1800             # accept up to 30+30
+  min_base: 60               # accept down to 1+0
+  variants:
+    - standard
+  time_controls:
+    - bullet
+    - blitz
+    - rapid
+  modes:
+    - rated
+    - casual
+
+matchmaking:
+  allow_matchmaking: false   # flip to true to auto-challenge bots in your
+                             # rating band; see lichess-bot docs.
