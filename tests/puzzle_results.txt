@@ -1,0 +1,77 @@
+Strategos puzzle test results
+Movetime per puzzle: 2500 ms
+Validated puzzles: 63  (skipped at load: 6)
+Passes: 63
+Accuracy: 100.00%
+Wall time: 295.3 s
+
+SKIP M1.03: bad SAN 'Qd8#': illegal san: 'Qd8#' in 3qk3/3ppp2/8/8/8/8/3PPP2/3QK2R w K - 0 1
+SKIP M1.M2.bad: bad SAN 'Nxg6#': illegal san: 'Nxg6#' in 6rk/5Npp/8/8/8/8/5PPP/6K1 w - - 0 1
+SKIP M1.07: bad SAN 'Qc7#': illegal san: 'Qc7#' in 2k5/8/2K5/2Q5/8/8/8/8 w - - 0 1
+SKIP M1.08: bad SAN 'Re8#': illegal san: 'Re8#' in 4k3/8/4K3/8/8/8/8/4R3 w - - 0 1
+SKIP M1.bad2: bad SAN 'Kc3': illegal san: 'Kc3' in 8/8/8/8/8/3k4/3Q4/3K4 b - - 0 1
+SKIP M2.bad3: bad SAN 'Rxd7': illegal san: 'Rxd7' in 3rk3/3ppp2/8/8/8/8/3PPP2/3RK3 w - - 0 1
+
+PASS  SC.01    M2  FEN=r2qk2r/pb4pp/1n2Pb2/2B2Q2/p1p5/2P5/2B2PPP/RN2R1K1 w - - 1 0  expected=f5g6  engine=f5g6
+PASS  SC.02    M2  FEN=6k1/pp4p1/2p5/2bp4/8/P5Pb/1P3rrP/2BRRN1K b - - 0 1  expected=g2g1  engine=g2g1
+PASS  SC.03    M2  FEN=8/2k2p2/2b3p1/P1p1Np2/1p3b2/1P1K4/5r2/R3R3 b - - 0 1  expected=c6b5  engine=c6b5
+PASS  SC.04    M2  FEN=6k1/5p2/1p5p/p4Np1/5q2/Q6P/PPr5/3R3K w - - 1 0  expected=a3f8  engine=a3f8
+PASS  SC.05    M2  FEN=r1b2k1r/ppppq3/5N1p/4P2Q/4PP2/1B6/PP5P/n2K2R1 w - - 1 0  expected=h5h6  engine=h5h6
+PASS  SC.06    M2  FEN=r1b2k1r/ppp1bppp/8/1B1Q4/5q2/2P5/PPP2PPP/R3R1K1 w - - 1 0  expected=d5d8  engine=d5d8
+PASS  SC.07    M2  FEN=rn2kb1r/ppp1pppp/8/8/4q3/3P1N1b/PPP1BPnP/RNBQ1K1R b kq - 0 1  expected=g2h4  engine=g2h4
+PASS  SC.08    M2  FEN=kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1  expected=a1a6  engine=a1a6
+PASS  SC.09    M2  FEN=4r1k1/pQ3pp1/7p/4q3/4r3/P7/1P2nPPP/2BR1R1K b - - 0 1  expected=e5h2  engine=e5h2
+PASS  SC.10    M2  FEN=r4R2/1b2n1pp/p2Np1k1/1pn5/4pP1P/8/PPP1B1P1/2K4R w - - 1 0  expected=h4h5  engine=h4h5
+PASS  SC.11    M2  FEN=7r/p3ppk1/3p4/2p1P1Kp/2Pb4/3P1QPq/PP5P/R6R b - - 0 1  expected=d4e3  engine=d4e3
+PASS  SC.12    M2  FEN=4r3/pbpn2n1/1p1prp1k/8/2PP2PB/P5N1/2B2R1P/R5K1 w - - 1 0  expected=f2f6  engine=f2f6
+PASS  SC.13    M2  FEN=4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 0  expected=b3b8  engine=b3b8
+PASS  SC.14    M2  FEN=2r2r2/6kp/3p4/3P4/4Pp2/5P1P/PP1pq1P1/4R2K b - - 0 1  expected=d2e1n  engine=d2e1n
+PASS  SC.15    M2  FEN=r2k2nr/pp1b1Q1p/2n4b/3N4/3q4/3P4/PPP3PP/4RR1K w - - 0 1  expected=e1e8  engine=e1e8
+PASS  SC.16    M2  FEN=1r3rk1/1pnnq1bR/p1pp2B1/P2P1p2/1PP1pP2/2B3P1/5PK1/2Q4R w - - 0 1  expected=h7h8  engine=h7h8
+PASS  SC.17    M2  FEN=1r3k2/2n1p1b1/3p2QR/p1pq1pN1/bp6/7P/2P2PP1/4RBK1 w - - 0 1  expected=h6h8  engine=h6h8
+PASS  SC.18    M2  FEN=r2q1k1r/ppp1bB1p/2np4/6N1/3PP1bP/8/PPP5/RNB2RK1 w - - 0 1  expected=g5e6  engine=g5e6
+PASS  SC.19    M2  FEN=r2qrb2/p1pn1Qp1/1p4Nk/4PR2/3n4/7N/P5PP/R6K w - - 0 1  expected=g6e7  engine=g6e7
+PASS  SC.20    M2  FEN=r4br1/3b1kpp/1q1P4/1pp1RP1N/p7/6Q1/PPB3PP/2KR4 w - - 0 1  expected=g3g6  engine=g3g6
+PASS  SC.21    M2  FEN=4r1k1/5ppp/pp6/2pp4/3b2bq/BQN5/PPP2PPP/5RK1 b - - 0 1  expected=h4f2  engine=h4f2
+PASS  SC.22    M2  FEN=4k2r/1q1p1pp1/p3p3/1pb1P3/2r3P1/P1N1P2p/1PP1Q2P/2R1R1K1 b k - 0 1  expected=c5e3  engine=c5e3
+PASS  SC.23    M2  FEN=Q7/2r2rpk/7p/7N/3PpN2/1p2P3/1K4R1/5q2 w - - 0 1  expected=g2g7  engine=g2g7
+PASS  SC.24    M2  FEN=1rb4r/pkPp3p/1b1P3n/1Q6/N3Pp2/8/P1P3PP/7K w - - 0 1  expected=b5d5  engine=b5d5
+PASS  SC.25    M2  FEN=3r1b1k/5Q1p/p2p1P2/5R2/4q2P/1P2P3/PB5K/8 w - - 0 1  expected=f7g8  engine=f7g8
+PASS  SC.26    M2  FEN=r1bq2r1/b4pk1/p1pp1p2/1p2pP2/1P2P1PB/3P4/1PPQ2P1/R3K2R w KQ - 0 1  expected=d2h6  engine=d2h6
+PASS  M1.01    M1  FEN=6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1  expected=a1a8  engine=a1a8
+PASS  M1.02    M1  FEN=6k1/5ppp/8/8/8/8/r4PPP/6K1 b - - 0 1  expected=a2a1  engine=a2a1
+PASS  M1.04    M1  FEN=r6k/6pp/8/8/8/8/8/R6K w - - 0 1  expected=a1a8  engine=a1a8
+PASS  M1.05    M1  FEN=7k/6pp/8/8/8/8/6PP/R6K w - - 0 1  expected=a1a8  engine=a1a8
+PASS  M1.06    M1  FEN=6k1/R4ppp/8/8/8/8/5PPP/6K1 w - - 0 1  expected=a7a8  engine=a7a8
+PASS  M2.01    M1  FEN=3k4/3P4/3K4/8/8/8/8/7R w - - 0 1  expected=h1h8  engine=h1h8
+PASS  M2.02    M1  FEN=6k1/5ppp/8/8/8/8/r4PPP/2R3K1 w - - 0 1  expected=c1c8  engine=c1c8
+PASS  GEN.01   M1  FEN=8/8/1Q6/8/8/8/k7/2K5 w - - 0 1  expected=b6b2  engine=b6b2
+PASS  GEN.02   M1  FEN=8/8/8/8/2R5/8/8/k1KR4 w - - 0 1  expected=c4a4  engine=c4a4
+PASS  GEN.03   M1  FEN=8/8/7Q/8/8/8/8/k1K5 w - - 0 1  expected=h6a6  engine=h6a6
+PASS  GEN.04   M1  FEN=8/8/8/8/8/5R2/8/k1KR4 w - - 0 1  expected=f3a3  engine=f3a3
+PASS  GEN.05   M1  FEN=8/8/8/8/7Q/8/8/k1K5 w - - 0 1  expected=h4a4  engine=h4a4
+PASS  GEN.06   M1  FEN=8/8/1R6/8/8/8/8/k1KR4 w - - 0 1  expected=b6a6  engine=b6a6
+PASS  GEN.07   M1  FEN=8/8/8/6Q1/8/8/8/k1K5 w - - 0 1  expected=g5a5  engine=g5a5
+PASS  GEN.08   M1  FEN=6Q1/8/8/8/8/8/8/k1K5 w - - 0 1  expected=g8a8  engine=g8a8
+PASS  GEN.09   M1  FEN=8/8/8/8/8/2R5/8/k1KR4 w - - 0 1  expected=c3a3  engine=c3a3
+PASS  GEN.10   M1  FEN=8/8/8/8/8/3R4/8/k1KR4 w - - 0 1  expected=d3a3  engine=d3a3
+PASS  GEN.11   M1  FEN=8/8/8/2R5/8/8/8/k1KR4 w - - 0 1  expected=c5a5  engine=c5a5
+PASS  GEN.12   M1  FEN=8/8/8/8/5R2/8/8/k1KR4 w - - 0 1  expected=f4a4  engine=f4a4
+PASS  GEN.13   M1  FEN=8/8/8/8/8/4R3/8/k1KR4 w - - 0 1  expected=e3a3  engine=e3a3
+PASS  GEN.14   M1  FEN=8/8/8/8/5Q2/8/8/k1K5 w - - 0 1  expected=f4a4  engine=f4a4
+PASS  GEN.15   M1  FEN=8/8/8/8/8/8/8/k1KQ4 w - - 0 1  expected=d1a4  engine=d1a4
+PASS  GEN.16   M1  FEN=8/8/8/6R1/8/8/8/k1KR4 w - - 0 1  expected=g5a5  engine=g5a5
+PASS  GEN.17   M1  FEN=8/8/8/8/4Q3/8/k7/2K5 w - - 0 1  expected=e4a4  engine=e4a4
+PASS  GEN.18   M1  FEN=8/8/8/7Q/8/8/8/k1K5 w - - 0 1  expected=h5a5  engine=h5a5
+PASS  GEN.19   M1  FEN=8/8/8/8/6Q1/8/k7/2K5 w - - 0 1  expected=g4a4  engine=g4a4
+PASS  GEN.20   M1  FEN=8/8/8/3R4/8/8/8/k1KR4 w - - 0 1  expected=d5a5  engine=d5a5
+PASS  GEN.21   M1  FEN=8/8/8/7R/8/8/8/k1KR4 w - - 0 1  expected=h5a5  engine=h5a5
+PASS  GEN.22   M1  FEN=8/8/8/8/7Q/8/k7/2K5 w - - 0 1  expected=h4a4  engine=h4a4
+PASS  GEN.23   M1  FEN=8/8/2R5/8/8/8/8/k1KR4 w - - 0 1  expected=c6a6  engine=c6a6
+PASS  GEN.24   M1  FEN=8/8/8/8/8/7Q/8/k1K5 w - - 0 1  expected=h3a3  engine=h3a3
+PASS  GEN.25   M1  FEN=8/8/8/8/6R1/8/8/k1KR4 w - - 0 1  expected=g4a4  engine=g4a4
+PASS  GEN.26   M1  FEN=8/8/8/8/8/2Q5/k7/2K5 w - - 0 1  expected=c3b2  engine=c3b2
+PASS  GEN.27   M1  FEN=8/8/8/8/8/7R/8/k1KR4 w - - 0 1  expected=h3a3  engine=h3a3
+PASS  GEN.28   M1  FEN=8/8/8/8/8/8/8/k1K1Q3 w - - 0 1  expected=e1a5  engine=e1a5
+PASS  GEN.29   M1  FEN=8/8/8/8/7R/8/8/k1KR4 w - - 0 1  expected=h4a4  engine=h4a4
+PASS  GEN.30   M1  FEN=8/8/8/8/8/8/k7/2KQ4 w - - 0 1  expected=d1a4  engine=d1a4
