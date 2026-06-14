@@ -1,0 +1,20 @@
+# Built binaries
+engine/engine
+engine/engine_uci
+engine/book_probe
+engine/*.o
+
+# macOS
+.DS_Store
+
+# Editor noise
+*.swp
+*~
+
+# Python
+__pycache__/
+*.pyc
+
+# Lichess bot local config (must not be committed: contains OAuth token)
+lichess/config.yml
+lichess/lichess-bot/
