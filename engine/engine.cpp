@@ -973,6 +973,7 @@ void play(Board &board)
 }
 
 
+#ifndef ENGINE_AS_LIB
 int main()
 {
     init();
@@ -990,5 +991,6 @@ int main()
 
     free_book();
 
-    return 0;    
+    return 0;
 }
+#endif
