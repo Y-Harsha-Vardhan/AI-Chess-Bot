@@ -3,6 +3,7 @@
 // In:  {type: "book", bytes}             opening book, once downloaded
 //      {type: "position", moves}         -> {type: "status", ...}
 //      {type: "think", moves, ms}        -> {type: "depth", ...}* then {type: "move", ...}
+//      {type: "think", moves, left}      the same, with `left` ms on the engine's game clock
 // A search cannot be interrupted: the page stops one by terminating the worker.
 
 importScripts("strategos.js");
@@ -15,6 +16,7 @@ const ready = createStrategos().then((engine) => {
     bookMove: engine.cwrap("book_move", "string"),
     loadBook: engine.cwrap("load_book", "number", ["number", "number"]),
     go: engine.cwrap("go", "string", ["number", "number"]),
+    goOnClock: engine.cwrap("go_on_clock", "string", ["number"]),
   };
   engine.onDepth = (info) => postMessage({ type: "depth", ...info });
   postMessage({ type: "ready" });
@@ -39,7 +41,7 @@ onmessage = async ({ data }) => {
     postMessage({ type: "status", ...JSON.parse(api.status()) });
   } else if (data.type === "think") {
     const best = api.bookMove();
-    postMessage(best ? { type: "move", book: true, best }
-                     : { type: "move", book: false, ...JSON.parse(api.go(data.ms, 32)) });
+    const search = () => JSON.parse(data.left === undefined ? api.go(data.ms, 32) : api.goOnClock(data.left));
+    postMessage(best ? { type: "move", book: true, best } : { type: "move", book: false, ...search() });
   }
 };

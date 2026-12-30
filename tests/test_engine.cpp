@@ -104,6 +104,23 @@ static void search_is_repeatable_and_on_time() {
     }
 }
 
+static void clock_is_shared_sensibly() {
+    for (int time : {-50, 0, 1, 40, 500, 10000, 600000}) {
+        for (int inc : {0, 1000}) {
+            for (int moves_to_go : {0, 1, 40}) {
+                for (int overhead : {0, 10, 1000}) {
+                    const Limits limits = limits_from_clock(time, inc, moves_to_go, overhead);
+                    CHECK(limits.enough_ms >= 1);
+                    CHECK(limits.enough_ms <= limits.movetime_ms);
+                    CHECK(limits.movetime_ms <= std::max(1, time / 2));
+                }
+            }
+        }
+    }
+    // More time on the clock means more time for the move.
+    CHECK(limits_from_clock(600000).movetime_ms > limits_from_clock(60000).movetime_ms);
+}
+
 static void book_is_complete(const std::string &path) {
     OpeningBook book;
     CHECK(book.load(path));
@@ -158,6 +175,7 @@ int main(int argc, char **argv) {
     null_move_respects_zugzwang();
     line_is_legal();
     search_is_repeatable_and_on_time();
+    clock_is_shared_sensibly();
     book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");
     std::cout << (failures ? "FAILED\n" : "all engine tests passed\n");
     return failures ? 1 : 0;

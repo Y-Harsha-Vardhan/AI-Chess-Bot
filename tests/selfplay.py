@@ -6,6 +6,7 @@ colours swapped, so neither side profits from a lucky opening. The opening is
 fixed by --seed, which makes a match easy to repeat.
 
     python3 tests/selfplay.py NEW OLD --games 200 --movetime 50
+    python3 tests/selfplay.py NEW OLD --games 200 --clock 10
 """
 
 import argparse
@@ -35,18 +36,28 @@ def random_opening(rng):
     return board
 
 
-def play_game(new_path, old_path, opening, new_is_white, movetime):
+def play_game(new_path, old_path, opening, new_is_white, movetime, seconds):
     """Returns (points for NEW, {name: (total seconds, slowest move, moves)})."""
     board = opening.copy()
     engines = {"new": chess.engine.SimpleEngine.popen_uci(new_path, timeout=30),
                "old": chess.engine.SimpleEngine.popen_uci(old_path, timeout=30)}
+    left = {"new": seconds, "old": seconds}
     clock = {"new": [0.0, 0.0, 0], "old": [0.0, 0.0, 0]}
     try:
         while not board.is_game_over(claim_draw=True) and board.ply() < MAX_PLIES:
             name = "new" if (board.turn == chess.WHITE) == new_is_white else "old"
             start = time.perf_counter()
-            move = engines[name].play(board, chess.engine.Limit(time=movetime / 1000)).move
+            if seconds:
+                sides = ("new", "old") if new_is_white else ("old", "new")
+                limit = chess.engine.Limit(white_clock=left[sides[0]], black_clock=left[sides[1]])
+            else:
+                limit = chess.engine.Limit(time=movetime / 1000)
+            move = engines[name].play(board, limit).move
             spent = time.perf_counter() - start
+            left[name] -= spent
+            if seconds and left[name] < 0:
+                clock[name].append("flag")
+                return (0.0 if name == "new" else 1.0), clock
             clock[name][0] += spent
             clock[name][1] = max(clock[name][1], spent)
             clock[name][2] += 1
@@ -71,6 +82,7 @@ def main():
     parser.add_argument("old")
     parser.add_argument("--games", type=int, default=200)
     parser.add_argument("--movetime", type=int, default=50, help="milliseconds per move")
+    parser.add_argument("--clock", type=float, default=0, help="seconds per side for the whole game, instead of --movetime")
     parser.add_argument("--workers", type=int, default=8, help="games at once; keep below the core count")
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
@@ -83,7 +95,7 @@ def main():
 
     with ThreadPoolExecutor(args.workers) as pool:
         results = list(pool.map(
-            lambda job: play_game(args.new, args.old, job[0], job[1], args.movetime), jobs))
+            lambda job: play_game(args.new, args.old, job[0], job[1], args.movetime, args.clock), jobs))
 
     points = [r[0] for r in results]
     n = len(points)
@@ -95,7 +107,9 @@ def main():
         total = sum(r[1][name][0] for r in results)
         moves = sum(r[1][name][2] for r in results)
         slowest = max(r[1][name][1] for r in results)
-        print(f"{name}: average {1000 * total / moves:.0f} ms per move, slowest {1000 * slowest:.0f} ms")
+        flags = sum("flag" in r[1][name] for r in results)
+        print(f"{name}: average {1000 * total / moves:.0f} ms per move, slowest {1000 * slowest:.0f} ms"
+              + (f", lost on time {flags}" if args.clock else ""))
 
 
 if __name__ == "__main__":

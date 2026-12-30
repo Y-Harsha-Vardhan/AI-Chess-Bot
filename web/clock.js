@@ -21,12 +21,6 @@ class ChessClock {
     return Math.max(0, this.left[side] - spent);
   }
 
-  // How long the engine may think: the same even split it uses on Lichess,
-  // less a little for the page's own work.
-  budget(side) {
-    return Math.max(20, Math.floor((this.remaining(side) - 200) / 30));
-  }
-
   // 5:00, or 0:09.4 once every tenth counts.
   static format(ms) {
     if (ms < 20000) {

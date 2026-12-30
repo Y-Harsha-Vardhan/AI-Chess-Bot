@@ -22,16 +22,6 @@ clock.run("w");
 time += 60000;
 assert.strictEqual(clock.remaining("w"), 0, "never negative");
 
-// The engine never plans to use more than it has, down to the last moment.
-const long = new ChessClock(180000, () => time);
-long.run("b");
-for (let move = 0; move < 150; move++) {
-  const budget = long.budget("b");
-  assert(budget >= 20 && budget < long.remaining("b"), `move ${move}`);
-  time += budget;
-}
-assert(long.remaining("b") > 0);
-
 for (const [ms, text] of [[300000, "5:00"], [299001, "5:00"], [299000, "4:59"], [61000, "1:01"], [20000, "0:20"],
   [19950, "0:20.0"], [9400, "0:09.4"], [1, "0:00.1"], [0, "0:00.0"]]) assert.strictEqual(ChessClock.format(ms), text);
 

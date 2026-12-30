@@ -67,8 +67,9 @@ function think() {
   game.thinking = true;
   $("depths").replaceChildren();
   $("note").textContent = LEGEND;
-  const ms = game.clock ? game.clock.budget(game.status.turn) : chosen("ms");
-  worker.postMessage({ type: "think", moves: game.moves, ms });
+  // With a clock the engine shares out its own time; otherwise it gets the chosen time per move.
+  const limit = game.clock ? { left: game.clock.remaining(game.status.turn) } : { ms: chosen("ms") };
+  worker.postMessage({ type: "think", moves: game.moves, ...limit });
   drawStatus();
 }
 

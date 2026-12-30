@@ -62,6 +62,13 @@ createStrategos().then((engine) => {
   assert.strictEqual(depths.at(-1), timed.depth);
   assert(spent < 600, `asked for 500 ms, took ${spent}`);
 
+  // On a game clock it stays inside its time, even with almost none left.
+  for (const left of [1, 300, 6000]) {
+    const from = Date.now();
+    assert(JSON.parse(call("go_on_clock", "string", ["number"])(left)).best);
+    assert(Date.now() - from < Math.max(100, left / 2), `${left} ms left`);
+  }
+
   // Opening book.
   play("");
   assert.strictEqual(bookMove(), "", "no book loaded yet");

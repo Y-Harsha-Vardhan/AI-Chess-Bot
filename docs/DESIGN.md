@@ -27,6 +27,9 @@ drift apart. A unit test checks this on mirrored positions.
 - **Time limit:** the clock is read every 1,024 positions. When time runs out the
   unfinished depth is thrown away and the last finished depth's move is played.
   Depth 1 always finishes, so there is always a move.
+- **Game clock:** a move's share is 1/30 of the time left. No new depth starts once
+  60% of the share is gone, since it would rarely finish, but a depth already under
+  way may run to three times the share. No move may use more than half the clock.
 - **Quiescence search:** at depth 0 the search keeps playing captures until the
   position is quiet, so a piece is not counted as won when it can be taken
   straight back. The side to move may decline every capture, unless it is in
@@ -84,6 +87,7 @@ plays each opening twice with colours swapped. As a control, the engine scored
 | Passed pawns only (halved values), against none | 300 | 46.0% | −28 (−65 to +9) |
 | Isolated pawns only, against none | 300 | 45.7% | −30 (−67 to +6) |
 | Open files only, against none | 300 | 45.8% | −29 (−67 to +8) |
+| Game clock rule, against an even split cut off mid-depth | 200 | 67.0% | +123 (+81 to +169) |
 
 So passed-pawn, isolated-pawn and open-file terms were written, tested and
 removed. Those tests predate quiescence search, so the terms may be worth
@@ -91,7 +95,22 @@ retrying. Skipping small captures was removed for the same reason: it did not wi
 
 Near 100% the Elo figure is very uncertain; read it as "far stronger".
 
-The three single-term tests ran at 30 ms per move, the other matches at 50 ms.
+The three single-term tests ran at 30 ms per move, the other matches at 50 ms,
+except the game clock match, which gave each side 10 seconds for the whole game.
+Limits of four and five times the share did no better than three (47.1% and 49.0%
+over 240 games each).
+
+Against Stockfish 17.1 held to a set strength (`UCI_Elo`), 60 games each at 30
+seconds per side on a laptop:
+
+| Stockfish set to | Won | Drawn | Lost | Score |
+|---|---:|---:|---:|---:|
+| 2000 | 54 | 4 | 2 | 93.3% |
+| 2300 | 44 | 6 | 10 | 78.3% |
+| 2600 | 31 | 19 | 10 | 67.5% |
+
+Three of the wins at 2000 and three at 2600 were on time. This is not a rating:
+Stockfish sets that scale at a slower time control, and it is not the Lichess scale.
 
 ## Known limits
 

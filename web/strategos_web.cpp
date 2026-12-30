@@ -124,12 +124,22 @@ EMSCRIPTEN_KEEPALIVE const char *book_move() {
     return reply(move == Move::NO_MOVE ? "" : chess::uci::moveToUci(move));
 }
 
+static const char *search_with(const Limits &limits) {
+    return reply(to_json(searcher.search(board, limits, [](const SearchResult &r) {
+        report_depth(to_json(r).c_str());
+    })));
+}
+
 // Searches for `movetime_ms` (0 for no limit) or to `depth`, whichever comes
 // first. Blocks, so call it from a worker.
 EMSCRIPTEN_KEEPALIVE const char *go(int movetime_ms, int depth) {
-    return reply(to_json(searcher.search(board, {depth, movetime_ms}, [](const SearchResult &r) {
-        report_depth(to_json(r).c_str());
-    })));
+    return search_with({depth, movetime_ms});
+}
+
+// Searches with `left_ms` on the engine's game clock, keeping a little back for
+// the page's own work.
+EMSCRIPTEN_KEEPALIVE const char *go_on_clock(int left_ms) {
+    return search_with(limits_from_clock(left_ms, 0, 0, 200));
 }
 
 EMSCRIPTEN_KEEPALIVE void new_game() { searcher.clear(); }

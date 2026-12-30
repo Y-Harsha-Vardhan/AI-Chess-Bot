@@ -2,7 +2,7 @@
 // Supports: uci, isready, ucinewgame, position fen <FEN> [moves ...],
 //           position startpos [moves ...],
 //           go [depth N] [movetime MS] [wtime MS btime MS [winc MS] [binc MS] [movestogo N]],
-//           bench [depth], quit.
+//           setoption name Move Overhead value MS, bench [depth], quit.
 
 #define ENGINE_AS_LIB
 #include "engine.cpp"
@@ -76,15 +76,7 @@ static void set_position(Board &board, std::istringstream &args) {
     }
 }
 
-// Share of the remaining clock to spend on this move: an even split over the
-// moves to go (30 if unknown) plus most of the increment, never more than 80%.
-static int budget_from_clock(int time_ms, int inc_ms, int moves_to_go) {
-    if (time_ms <= 0) return 50;
-    const int share = time_ms / (moves_to_go > 0 ? moves_to_go : 30) + inc_ms * 8 / 10;
-    return std::max(1, std::min(share, time_ms * 8 / 10));
-}
-
-static Limits parse_limits(std::istringstream &args, Color side) {
+static Limits parse_limits(std::istringstream &args, Color side, int overhead_ms) {
     Limits limits;
     bool has_clock = false;
     int time[2] = {0, 0}, inc[2] = {0, 0}, moves_to_go = 0;
@@ -100,7 +92,9 @@ static Limits parse_limits(std::istringstream &args, Color side) {
     }
     if (has_clock && limits.movetime_ms <= 0) {
         const int us = side == Color::WHITE ? 0 : 1;
-        limits.movetime_ms = budget_from_clock(time[us], inc[us], moves_to_go);
+        const int depth = limits.depth;
+        limits = limits_from_clock(time[us], inc[us], moves_to_go, overhead_ms);
+        limits.depth = depth;
     }
     return limits;
 }
@@ -108,21 +102,28 @@ static Limits parse_limits(std::istringstream &args, Color side) {
 int main() {
     Searcher searcher;
     Board board(chess::constants::STARTPOS);
+    int overhead_ms = 10;
     std::string line;
     while (std::getline(std::cin, line)) {
         std::istringstream args(line);
         std::string command;
         args >> command;
         if (command == "uci") {
-            std::cout << "id name Strategos\nid author Y-Harsha-Vardhan\nuciok\n" << std::flush;
+            std::cout << "id name Strategos\nid author Y-Harsha-Vardhan\n"
+                      << "option name Move Overhead type spin default 10 min 0 max 5000\nuciok\n" << std::flush;
         } else if (command == "isready") {
             std::cout << "readyok\n" << std::flush;
+        } else if (command == "setoption") {
+            std::string name, move, overhead, value;  // setoption name Move Overhead value N
+            int ms = 0;
+            if (args >> name >> move >> overhead >> value >> ms && move == "Move" && overhead == "Overhead")
+                overhead_ms = std::clamp(ms, 0, 5000);
         } else if (command == "ucinewgame") {
             searcher.clear();
         } else if (command == "position") {
             set_position(board, args);
         } else if (command == "go") {
-            const SearchResult r = searcher.search(board, parse_limits(args, board.sideToMove()), print_info);
+            const SearchResult r = searcher.search(board, parse_limits(args, board.sideToMove(), overhead_ms), print_info);
             std::cout << "bestmove " << (r.best == Move::NO_MOVE ? "0000" : chess::uci::moveToUci(r.best)) << "\n"
                       << std::flush;
         } else if (command == "bench") {

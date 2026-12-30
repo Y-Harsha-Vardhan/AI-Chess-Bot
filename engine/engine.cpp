@@ -177,8 +177,21 @@ class HashTable {
 
 struct Limits {
     int depth       = MAX_DEPTH;
-    int movetime_ms = 0;  // 0 means no time limit
+    int movetime_ms = 0;  // stop here, even in the middle of a depth; 0 means no limit
+    int enough_ms   = 0;  // do not start another depth after this; 0 means always do
 };
+
+// Splits a game clock into limits for one move: an even share over the moves to
+// go (30 if unknown) plus most of the increment. Each depth takes a few times
+// longer than the last, so one started late in the share would rarely finish;
+// that time is saved. One started in time may run to three times the share to finish.
+// `overhead_ms` is lost to the connection on every move.
+inline Limits limits_from_clock(int time_ms, int inc_ms = 0, int moves_to_go = 0, int overhead_ms = 0) {
+    const int even = time_ms / (moves_to_go > 0 ? moves_to_go : 30) + inc_ms * 8 / 10;
+    const int share = std::max(even / 3, even - overhead_ms);
+    const int most = std::max(1, std::min(share * 3, (time_ms - overhead_ms) / 2));
+    return {MAX_DEPTH, most, std::max(1, std::min(share * 6 / 10, most))};
+}
 
 struct SearchResult {
     Move best = Move(Move::NO_MOVE);
@@ -230,6 +243,7 @@ class Searcher {
             result.nodes = nodes_;
             result.seconds = elapsed_ms() / 1000.0;
             if (report) report(result);
+            if (limits.enough_ms > 0 && elapsed_ms() >= limits.enough_ms) break;
 
             // A mate that fits inside the searched depth cannot be improved on.
             if (std::abs(score) > MATE_ZONE && MATE - std::abs(score) <= depth) break;
