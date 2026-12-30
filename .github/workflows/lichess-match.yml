@@ -1,0 +1,98 @@
+# Plays rated games on Lichess against bots in a rating range and keeps every result.
+#
+# Start it from the Actions tab: Lichess match > Run workflow.
+# Needs a repository secret named LICHESS_TOKEN with the bot account's token.
+# Do not run it while the same account is playing from another computer.
+
+name: Lichess match
+
+on:
+  workflow_dispatch:
+    inputs:
+      bot:
+        description: Lichess bot account
+        default: novastorm37
+        required: true
+      games:
+        description: Number of games
+        default: "10"
+        required: true
+      min_rating:
+        description: Weakest opponent
+        default: "1800"
+        required: true
+      max_rating:
+        description: Strongest opponent
+        default: "1999"
+        required: true
+
+permissions:
+  contents: read
+
+# One match at a time: the account can only be in one place.
+concurrency:
+  group: lichess-match
+
+env:
+  LICHESS_BOT_COMMIT: 7992cf74482974c86be6873cb18326286cc77cea
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      BOT: ${{ inputs.bot }}
+      GAMES: ${{ inputs.games }}
+      MIN_RATING: ${{ inputs.min_rating }}
+      MAX_RATING: ${{ inputs.max_rating }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      # The machines differ, so the speed is kept with the results.
+      - name: Build the engine and measure its speed
+        run: |
+          make engine/engine_uci
+          { lscpu | grep 'Model name'
+            for run in 1 2 3 4 5; do printf 'bench 8\nquit\n' | engine/engine_uci | tail -1; done
+          } | tee lichess/games/speed.txt
+
+      - name: Install lichess-bot
+        run: |
+          git clone --quiet https://github.com/lichess-bot-devs/lichess-bot.git "$RUNNER_TEMP/lichess-bot"
+          git -C "$RUNNER_TEMP/lichess-bot" checkout --quiet "$LICHESS_BOT_COMMIT"
+          pip install --quiet -r "$RUNNER_TEMP/lichess-bot/requirements.txt"
+
+      - name: Play
+        env:
+          LICHESS_BOT_TOKEN: ${{ secrets.LICHESS_TOKEN }}  # lichess-bot reads this itself
+        run: |
+          if [ -z "$LICHESS_BOT_TOKEN" ]; then
+            echo "::error::Add the bot's token as a repository secret named LICHESS_TOKEN"
+            exit 1
+          fi
+          for rating in "$MIN_RATING" "$MAX_RATING"; do
+            [[ "$rating" =~ ^[0-9]+$ ]] || { echo "::error::Ratings must be whole numbers"; exit 1; }
+          done
+          rm -f lichess/games/*.pgn lichess/games/NOTES.md   # report this run only
+          sed -e "s#/path/to/AI-Chess-Bot#$PWD#" \
+              -e "s/^\( *\(opponent_\)\?min_rating:\).*/\1 $MIN_RATING/" \
+              -e "s/^\( *\(opponent_\)\?max_rating:\).*/\1 $MAX_RATING/" \
+              lichess/config.example.yml > lichess/config.yml
+          python lichess/play.py "$BOT" --games "$GAMES" --minutes 310 --lichess-bot "$RUNNER_TEMP/lichess-bot"
+
+      - name: Summarise
+        if: always()
+        run: python lichess/results.py "$BOT" && cat lichess/games/README.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lichess-games
+          path: lichess/games/
+          if-no-files-found: ignore
