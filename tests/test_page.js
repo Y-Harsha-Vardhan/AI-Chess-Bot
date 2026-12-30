@@ -288,6 +288,7 @@ async function testComingBack(page) {
   await page.newGame("#new-black", 5);
   await page.until("game.moves.length === 1");
   await page.yourMove();
+  await page.run("game.clock.left.w = 20000");  // or it may think for half a minute
   await page.clickMove("a7a6");
   await page.until("game.moves.length === 3");
   await page.yourMove();
