@@ -1,17 +1,25 @@
 # Strategos on Lichess
 
-5 rated games: 5 won, 0 drawn, 0 lost (100%). Opponents averaged 1487.
+15 rated games: 13 won, 1 drawn, 1 lost (90%). Opponents averaged 1757.
 
 | Opponents rated | Games | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|---:|
 | 1400-1599 | 5 | 5 | 0 | 0 | 100% |
+| 1800-1999 | 10 | 8 | 1 | 1 | 85% |
 
-These are all the games the account had played by 30 December 2026. The plan was 10
-games against bots rated 1400-1599; the set was cut to 5 while the fifth was being
-played, because the opponents were too weak to tell us much.
+These are all the games the account had played by 30 December 2026, in two sets.
 
-"Our rating" is the provisional 3000 that Lichess gives new bots. It says nothing about
-strength.
+1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
+   set was cut to 5 while the fifth was being played, because the opponents were too weak
+   to tell us much.
+2. **Ten games against bots rated 1800-1999**, played on a GitHub Actions machine with a
+   newer version that spends more of its clock. `speed.txt` has that machine's speed.
+
+The one loss was on time: a 130-move game with no time added per move, which Strategos
+rated as slightly in its favour when its clock ran out. The draw was a repetition on move 12.
+
+"Our rating" is provisional. It starts at 3000 for new bots and had not settled by the end,
+so it says little about strength.
 
 | Date (UTC) | Opponent | Their rating | Our rating | Played | Clock | Result | Ending | Game |
 |---|---|---:|---:|---|---|---|---|---|
@@ -20,3 +28,13 @@ strength.
 | 2026.12.30 08:12:00 | zanak-bot | 1495 | 3000 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/H48CRyVm) |
 | 2026.12.30 08:26:59 | xen-0 | 1474 | 3001 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/Wp2Pvi5R) |
 | 2026.12.30 08:41:07 | kilochess16 | 1404 | 3001 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/T4XtVOhm) |
+| 2026.12.30 09:19:21 | cannotcheckmateme | 1823 | 3001 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/9FkKC7Er) |
+| 2026.12.30 09:29:45 | alex9347_engine | 1847 | 3003 | White | 600+0 | won | Normal | [link](https://lichess.org/game/F0cyIHCY) |
+| 2026.12.30 09:39:29 | kilochess256 | 1804 | 3005 | Black | 600+0 | lost | Time forfeit | [link](https://lichess.org/game/4PpqO2iQ) |
+| 2026.12.30 09:53:03 | JASS_B628 | 1944 | 2305 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/0KVB9YJQ) |
+| 2026.12.30 09:56:53 | Klak_Engine | 1985 | 2020 | White | 600+0 | won | Normal | [link](https://lichess.org/game/07do6a7p) |
+| 2026.12.30 10:09:46 | Walleye_Bot | 1998 | 2182 | White | 600+0 | won | Normal | [link](https://lichess.org/game/0CTV4i6z) |
+| 2026.12.30 10:30:34 | kilochess256 | 1811 | 2249 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/Jkab4l9G) |
+| 2026.12.30 10:37:20 | PulsePatzer | 1886 | 2269 | White | 600+0 | won | Normal | [link](https://lichess.org/game/UqOrgel8) |
+| 2026.12.30 10:51:37 | JASS_B628 | 1945 | 2290 | White | 600+0 | won | Normal | [link](https://lichess.org/game/DfGhi9NY) |
+| 2026.12.30 11:15:06 | NICE_BOT | 1885 | 2312 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/RZ0bApYd) |
