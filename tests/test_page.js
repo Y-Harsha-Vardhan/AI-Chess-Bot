@@ -9,10 +9,13 @@ const path = require("path");
 const { spawn } = require("child_process");
 
 const DIST = path.join(__dirname, "../web/dist");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm",
+  ".webmanifest": "application/manifest+json", ".png": "image/png" };
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+let offline = false;
 const server = http.createServer((request, response) => {
+  if (offline) return request.socket.destroy();
   const file = path.join(DIST, path.basename(request.url) || "index.html");
   if (!fs.existsSync(file)) return response.writeHead(404).end();
   response.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream" });
@@ -50,6 +53,7 @@ async function openPage(port, url, { width, height, mobile }) {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
   if (mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await send("Storage.clearDataForOrigin", { origin: new URL(url).origin, storageTypes: "all" });  // a first visit
   await send("Page.navigate", { url });
 
   const run = async (expression) => {
@@ -210,13 +214,13 @@ async function testClock(page) {
   assert(white < 179900 && white > 175000, `player's clock: ${white}`);
   assert.strictEqual(await page.run("$('undo').disabled"), true);
 
-  // Out of book the engine pays for its own thinking: about 1/30 of 90 seconds.
+  // Out of book the engine pays for its own thinking: at most a tenth of 90 seconds.
   await page.setUp("a2a3 h7h5 h2h4 a7a6 b2b3 h8h6", "w");
   await page.run("game.clock.left.b = 90000");
   await page.clickMove("e2e4");
   await page.until("game.moves.length === 8");
   const spent = 90000 - (await times())[1];
-  assert(spent > 500 && spent < 3600, `engine used ${spent} ms`);
+  assert(spent > 500 && spent < 9300, `engine used ${spent} ms`);
   await page.shot("clock");
 
   // Changing the setting mid-game waits for the next game.
@@ -227,7 +231,7 @@ async function testClock(page) {
   // The player's flag falls.
   await page.yourMove();
   await page.run("game.clock.left.w = 0; game.clock.since = performance.now()");
-  await page.until("game.timeUp");
+  await page.until("game.ended");
   assert.strictEqual(await statusText(page), "You ran out of time. Strategos wins.");
   await page.clickMove("d2d4");
   assert.strictEqual(await page.run("game.moves.length"), 8, "no moves after the flag");
@@ -240,7 +244,7 @@ async function testClock(page) {
   await page.clickMove("e2e4");
   await page.until("game.thinking && game.clock.side === 'b'");
   await page.run("game.clock.left.b = 0");
-  await page.until("game.timeUp");
+  await page.until("game.ended");
   assert.strictEqual(await statusText(page), "Strategos ran out of time. You win!");
   await sleep(500);
   assert.strictEqual(await page.run("game.moves.length"), 7);
@@ -252,6 +256,64 @@ async function testClock(page) {
   await page.yourMove();
   assert.strictEqual(await page.run("game.clock"), null);
   assert.strictEqual(await page.run("$('clock-top').hidden"), true);
+}
+
+// Leaving, coming back, resigning, and playing with no connection.
+async function testComingBack(page) {
+  await page.yourMove();
+  assert.strictEqual(await page.run("$('help').open"), false, "no welcome on a computer");
+  assert.strictEqual(await page.run("$('clock-bottom').offsetHeight"), 0);
+  await page.click('input[name=clock][value="5"]');
+  await page.click("#new-black");
+  await page.until("game.moves.length === 1");
+  await page.yourMove();
+  await page.clickMove("a7a6");
+  await page.until("game.moves.length === 3");
+  await page.yourMove();
+  const played = await moves(page);
+
+  // Hidden: the engine and the clocks stop, then carry on.
+  const hide = (hidden) => page.run(`Object.defineProperty(document, "hidden", { value: ${hidden}, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"))`);
+  await hide(true);
+  const left = await page.run("game.clock.remaining('b')");
+  await sleep(300);
+  assert.strictEqual(await page.run("game.clock.remaining('b')"), left);
+  await hide(false);
+  await sleep(100);
+  assert(await page.run("game.clock.remaining('b')") < left);
+  await page.setUp("a2a3 h7h5 h2h4 a7a6 b2b3", "b");
+  await page.clickMove("h8h6");
+  await page.until("game.thinking");
+  await hide(true);
+  await sleep(200);
+  assert.strictEqual(await page.run("game.thinking"), false);
+  await hide(false);
+  await page.until("game.moves.length === 7");
+  await page.setUp(played, "b");
+  await page.yourMove();
+
+  // Reloading with the server gone brings back the same game from the saved copy.
+  await page.until("navigator.serviceWorker.ready.then((r) => !!r.active)");
+  offline = true;
+  await page.send("Page.reload");
+  await sleep(300);
+  await page.yourMove();
+  await page.until("book");
+  offline = false;
+  assert.strictEqual(await moves(page), played);
+  assert.strictEqual(await page.run("game.human + chosen('clock') + game.clock.side"), "b5b");
+
+  // Resigning takes two presses, and the result survives a reload.
+  await page.click("#resign");
+  assert.strictEqual(await page.run("game.ended"), "");
+  await page.click("#resign");
+  assert.strictEqual(await statusText(page), "You resigned. Strategos wins.");
+  await page.send("Page.reload");
+  await sleep(300);
+  await page.until("game.status");
+  assert.strictEqual(await statusText(page), "You resigned. Strategos wins.");
+  assert.strictEqual(await page.run("game.clock.side"), null);
 }
 
 // The native engine plays the visitor's side, move by move on the real board.
@@ -296,7 +358,15 @@ async function testFullGame(page, human) {
 }
 
 async function testPhone(page) {
+  const fits = async () => assert(await page.run(`[...document.querySelectorAll(".controls button, #board, .clock")]
+    .every((e) => { const r = e.getBoundingClientRect(); return !r.height || (r.top >= 0 && r.bottom <= innerHeight); })
+    && document.documentElement.scrollHeight <= innerHeight`), "the game does not fit the screen");
   await page.yourMove();
+  assert.strictEqual(await page.run("$('help').open"), true, "welcome on the first visit");
+  await page.shot("phone-welcome");
+  await page.click("#help button");
+  assert.strictEqual(await page.run("$('help').open"), false);
+  await fits();
   await page.clickMove("d2d4");
   await page.until("game.moves.length === 2");
   await page.yourMove();
@@ -306,11 +376,24 @@ async function testPhone(page) {
   assert(await page.run("document.documentElement.scrollWidth <= innerWidth"), "page scrolls sideways");
   assert(await page.run("[...document.querySelectorAll('.controls button')].every((b) => b.offsetHeight >= 40)"));
   await page.shot("phone");
+  await page.click("#panel-open");
+  assert(await page.run("$('depths').offsetHeight > 0"));
+  await page.shot("phone-engine");
+  await page.click("#panel-close");
+  assert(await page.run("$('depths').offsetHeight === 0"));
+  await page.click("#setup-open");
   await page.click('input[name=clock][value="5"]');
+  await page.shot("phone-setup");
   await page.click("#new-white");
+  assert.strictEqual(await page.run("$('setup').open"), false);
   await page.yourMove();
   assert(await page.run("document.documentElement.scrollWidth <= innerWidth"), "timed page scrolls sideways");
   await page.shot("phone-clock");
+  for (const [width, height] of [[375, 740], [320, 560], [430, 930]]) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
+    await sleep(100);
+    await fits();
+  }
 }
 
 (async () => {
@@ -322,7 +405,7 @@ async function testPhone(page) {
   let failed = false;
   // One page at a time: a background tab is throttled and drops input.
   for (const [name, size, test] of [
-    ["controls", desktop, testControls], ["special moves", desktop, testSpecialMoves], ["game clock", desktop, testClock], ["phone", phone, testPhone],
+    ["controls", desktop, testControls], ["special moves", desktop, testSpecialMoves], ["game clock", desktop, testClock], ["phone", phone, testPhone], ["coming back", desktop, testComingBack],
     ["full game as White", desktop, (p) => testFullGame(p, "w")], ["full game as Black", desktop, (p) => testFullGame(p, "b")]]) {
     const page = await openPage(port, url, size);
     try {

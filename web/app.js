@@ -29,7 +29,7 @@ const game = {
   status: null,   // last answer from the worker; null while waiting for one
   thinking: false,
   clock: null,    // a ChessClock in timed games
-  timeUp: "",     // how the game ended, if a clock ran out
+  ended: "",     // how the game ended, if not on the board: time or resignation
 };
 let selected = null;
 let animate = null;  // the move to slide on the next draw
@@ -51,7 +51,8 @@ const handlers = {
     game.status = status;
     if (status.result) game.clock?.run(null);
     draw();
-    if (!status.result && status.turn !== game.human) think();
+    save();
+    if (!status.result && !game.ended && status.turn !== game.human) think();
   },
   depth: showDepth,
   move(result) {
@@ -75,11 +76,12 @@ function think() {
 
 function play(move) {
   checkTime();
-  if (game.timeUp) return;
+  if (game.ended) return;
   game.moves.push(move);
   // Nobody's time runs until the visitor has made a first move.
   if (humanMovesPlayed()) game.clock?.run(sideToMove());
   animate = move;
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12);
   requestStatus();
 }
 
@@ -103,20 +105,46 @@ function newGame(human) {
   game.flipped = human === "b";
   const minutes = chosen("clock");
   game.clock = minutes ? new ChessClock(minutes * 60000) : null;
-  game.timeUp = "";
+  game.ended = "";
+  showGame();
+}
+
+function showGame() {
   document.body.classList.toggle("timed", !!game.clock);
-  $("think-choice").hidden = !!game.clock;
   $("clock-note").textContent = "";
+  drawChoices();
   drawClocks();
   clearThinking();
   requestStatus();
+}
+
+function resign() {
+  if (!game.status || $("resign").disabled) return;
+  // The first press only asks, so a stray tap cannot end the game.
+  const label = $("resign").lastChild;
+  if (label.textContent === "Resign") {
+    label.textContent = "Sure?";
+    setTimeout(() => { label.textContent = "Resign"; }, 3000);
+    return;
+  }
+  label.textContent = "Resign";
+  endGame("You resigned. Strategos wins.");
+}
+
+function endGame(how) {
+  game.clock?.run(null);
+  interrupt();
+  selected = null;
+  game.ended = how;
+  draw();
+  save();
 }
 
 const sideToMove = () => (game.moves.length % 2 === 0 ? "w" : "b");
 const humanMovesPlayed = () => game.moves.some((_, i) => (i % 2 === 0) === (game.human === "w"));
 
 function undo() {
-  if (game.clock || !humanMovesPlayed()) return;
+  if (game.clock || game.ended || !humanMovesPlayed()) return;
   interrupt();
   // Back to the position before the player's latest move.
   do game.moves.pop(); while (sideToMove() !== game.human);
@@ -131,12 +159,8 @@ function checkTime() {
   const { clock, status } = game;
   if (!clock?.side || !status || clock.remaining(clock.side) > 0) return;
   const loser = clock.side, winner = loser === "w" ? "b" : "w";
-  clock.run(null);
-  interrupt();
-  selected = null;
-  if (!ChessClock.canMate(status.fen, winner)) game.timeUp = "Out of time, but the other side can't checkmate: a draw.";
-  else game.timeUp = loser === game.human ? "You ran out of time. Strategos wins." : "Strategos ran out of time. You win!";
-  draw();
+  if (!ChessClock.canMate(status.fen, winner)) endGame("Out of time, but the other side can't checkmate: a draw.");
+  else endGame(loser === game.human ? "You ran out of time. Strategos wins." : "Strategos ran out of time. You win!");
 }
 
 function drawClocks() {
@@ -144,19 +168,93 @@ function drawClocks() {
   const bottom = flipped ? "b" : "w";
   for (const [id, side] of [["clock-bottom", bottom], ["clock-top", bottom === "w" ? "b" : "w"]]) {
     const box = $(id);
-    box.hidden = !clock;
-    if (!clock) continue;
-    const left = clock.remaining(side);
+    box.hidden = !clock && !phone.matches;  // phones always show who sits where
+    box.lastChild.hidden = !clock;
     box.firstChild.textContent = side === human ? "You" : "Strategos";
+    if (!clock) { box.classList.remove("running", "low"); continue; }
+    const left = clock.remaining(side);
     box.lastChild.textContent = ChessClock.format(left);
     box.classList.toggle("running", clock.side === side);
     box.classList.toggle("low", left < 20000);
   }
 }
 
+// Time per move matters unless this game and the next both have a clock.
+function drawChoices() { $("think-choice").hidden = !!game.clock && chosen("clock") > 0; }
+
 function chooseClock() {
+  drawChoices();
   if (!humanMovesPlayed()) return newGame(game.human);
   $("clock-note").textContent = "This applies to your next new game.";
+}
+
+// ---------------------------------------------------------------- Leaving and coming back
+
+// The game is kept in this browser only. Storage can be blocked; then nothing is kept.
+const store = {
+  get(key) { try { return JSON.parse(localStorage.getItem(`strategos-${key}`)); } catch { return null; } },
+  set(key, value) { try { localStorage.setItem(`strategos-${key}`, JSON.stringify(value)); } catch { /* not kept */ } },
+};
+
+function save() {
+  const { moves, human, flipped, ended, clock } = game;
+  const left = clock && { w: clock.remaining("w"), b: clock.remaining("b") };
+  store.set("game", { moves, human, flipped, ended, left, minutes: chosen("clock"), ms: chosen("ms") });
+}
+
+function restore() {
+  const saved = store.get("game");
+  if (!saved?.moves?.length) return false;
+  for (const [name, value] of [["clock", saved.minutes], ["ms", saved.ms]]) {
+    const input = document.querySelector(`input[name=${name}][value="${value}"]`);
+    if (input) input.checked = true;
+  }
+  const { moves, human, flipped, ended } = saved;
+  Object.assign(game, { moves, human, flipped, ended, clock: null });
+  if (saved.left) {
+    game.clock = new ChessClock(0);
+    game.clock.left = saved.left;
+    if (!ended && humanMovesPlayed()) game.clock.run(sideToMove());
+  }
+  startWorker();
+  showGame();
+  return true;
+}
+
+// Out of sight, the engine stops and so do the clocks.
+let paused = null;
+
+function pause() {
+  save();
+  paused = { side: game.clock?.side, busy: game.thinking || !game.status };
+  game.clock?.run(null);
+  if (paused.busy) interrupt();
+}
+
+function resume() {
+  if (!paused) return;
+  if (paused.side) game.clock.run(paused.side);
+  if (paused.busy) requestStatus();
+  paused = null;
+}
+
+// ---------------------------------------------------------------- Phone layout
+
+const phone = matchMedia("(max-width: 700px)");
+
+// Phones keep the new-game choices in a dialog; wider screens show them beside the board.
+function arrange() {
+  $(phone.matches ? "setup-choices" : "choices").append($("clock-choice"), $("think-choice"));
+  if (phone.matches) $("setup-start").append($("new-white"), $("new-black"));
+  else $("controls").prepend($("new-white"), $("new-black"));
+  $("setup").close();
+  showPanel(false);
+  drawClocks();
+}
+
+function showPanel(open) {
+  document.body.classList.toggle("panel-shown", open);
+  $("panel-open").setAttribute("aria-expanded", open);
 }
 
 // ---------------------------------------------------------------- Board
@@ -183,7 +281,7 @@ function piecesFromFen(fen) {
   return pieces;
 }
 
-const canMove = () => game.status && !game.status.result && !game.timeUp && !game.thinking && game.status.turn === game.human;
+const canMove = () => game.status && !game.status.result && !game.ended && !game.thinking && game.status.turn === game.human;
 const targetsFrom = (from) => canMove() ? game.status.legal.filter((m) => m.startsWith(from)).map((m) => m.slice(2, 4)) : [];
 
 function draw() {
@@ -244,7 +342,7 @@ function slide(move) {
 function drawStatus() {
   const { status } = game;
   let text;
-  if (game.timeUp) text = game.timeUp;
+  if (game.ended) text = game.ended;
   else if (game.thinking) text = "Strategos is thinking…";
   else if (!status) return;
   else if (status.result === "checkmate") text = status.turn === game.human ? "Checkmate. Strategos wins." : "Checkmate. You win!";
@@ -252,7 +350,8 @@ function drawStatus() {
   else if (status.turn === game.human) text = status.check ? "You're in check." : "Your move.";
   else return;
   $("status").textContent = text;
-  $("undo").disabled = !!game.clock || !humanMovesPlayed();
+  $("undo").disabled = !!game.clock || !!game.ended || !humanMovesPlayed();
+  $("resign").disabled = !!game.ended || !!status?.result || !humanMovesPlayed();
 }
 
 function drawMoves() {
@@ -397,7 +496,7 @@ function showDepth(info) {
 function drawBar() {
   const { score, mate } = evaluation;
   const share = mate ? (mate > 0 ? 100 : 0) : 100 / (1 + Math.exp(-score / 300));
-  $("bar-white").style.height = `${share}%`;
+  $("bar-white").style.setProperty("--share", `${share}%`);
   $("bar").classList.toggle("flipped", game.flipped);
   $("bar").setAttribute("aria-label", `Evaluation: ${formatScore(evaluation)}`);
 }
@@ -415,17 +514,32 @@ function clearThinking() {
 buildBoard();
 $("board").addEventListener("pointerdown", onPointerDown);
 $("board").addEventListener("keydown", onKeyDown);
-$("new-white").onclick = () => newGame("w");
-$("new-black").onclick = () => newGame("b");
+for (const [id, side] of [["new-white", "w"], ["new-black", "b"]]) $(id).onclick = () => { $("setup").close(); newGame(side); };
+$("setup-open").onclick = () => $("setup").showModal();
+$("help-open").onclick = () => $("help").showModal();
+$("panel-open").onclick = () => showPanel(!document.body.classList.contains("panel-shown"));
+$("panel-close").onclick = () => showPanel(false);
+$("resign").onclick = resign;
 $("undo").onclick = undo;
 $("flip").onclick = () => { game.flipped = !game.flipped; draw(); };
 $("promotion").addEventListener("keydown", (e) => { if (e.key === "Escape") closePromotion(); });
 for (const input of document.querySelectorAll("input[name=clock]")) input.onchange = chooseClock;
 setInterval(() => { if (game.clock?.side) { checkTime(); drawClocks(); } }, 100);
-newGame("w");  // also starts the worker
+phone.addEventListener("change", arrange);
+document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
+addEventListener("pagehide", save);
+arrange();
+if (!restore()) newGame("w");  // either one starts the worker
+
+const small = matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");
+if (small.matches && !store.get("welcomed")) $("help").showModal();
+$("help").addEventListener("close", () => store.set("welcomed", true));
 
 // The book is a bonus: the game works before it arrives, or without it.
 fetch("Titans.bin")
   .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(response.status)))
   .then((bytes) => { book = bytes; worker.postMessage({ type: "book", bytes }); })
-  .catch((reason) => console.warn("Playing without the opening book:", reason));
+  .catch((reason) => console.warn("Playing without the opening book:", reason))
+  // Keep a copy of the page for offline play, once it no longer competes for the connection.
+  .then(() => navigator.serviceWorker?.register("sw.js"))
+  .catch((reason) => console.warn("Offline play is not available:", reason));

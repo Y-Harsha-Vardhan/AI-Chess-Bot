@@ -139,6 +139,9 @@ To start from another position, pass it as a FEN:
 ## Play in the browser
 
 The engine compiles to WebAssembly and runs entirely in the visitor's browser.
+Phones get an app-like layout. The page can be added to the home screen, works
+offline after the first visit, and keeps an unfinished game.
+
 Building needs [Emscripten](https://emscripten.org):
 
 ```bash
