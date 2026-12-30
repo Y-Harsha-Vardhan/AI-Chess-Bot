@@ -1,996 +1,555 @@
-#include<iostream>
-#include"chess.hpp"
-#include<utility>
-#include<vector>
-#include<map>
-#include<string>
-#include<cmath>
-#include<chrono>
-#include<cstdint>
-#include<fstream>
-#include<cassert>
-#include<set>
+// Strategos: a small alpha-beta chess engine.
+//
+//   1. Evaluation     material + square profiles, tapered by phase
+//   2. Hash table     fixed-size transposition table
+//   3. Search         iterative-deepening negamax with a hard time limit
+//   4. Opening book   Polyglot reader
+//   5. Command line   play a game in the terminal
+//
+// Move generation, FEN and UCI notation come from chess.hpp (Disservin's
+// chess-library, MIT). Define ENGINE_AS_LIB to include this file without main().
 
+#include "chess.hpp"
 
-#define print(str) cout<<str<<"\n";
-using namespace chess;
-using namespace std;
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <iterator>
+#include <random>
+#include <string>
+#include <vector>
 
-std::map<Piece,int> piece_value;
-int piece_value_index[] = {100,300,320,500,900,1100,100,300,320,500,900,1100}; // used only for move ordering (that's why I have assigned value for King)
-std::map<Piece,std::array<std::array<int,8>,8 > > mp;
+namespace strategos {
 
-std::array<std::array<int,8> , 8> black_king_mid_game_table =
-{{
-    {-30,-40,-40,-50,-50,-40,-40,-30},
-    {-30,-40,-40,-50,-50,-40,-40,-30},
-    {-30,-40,-40,-50,-50,-40,-40,-30},
-    {-30,-40,-40,-50,-50,-40,-40,-30},
-    {-20,-30,-30,-40,-40,-30,-30,-20},
-    {-10,-20,-20,-20,-20,-20,-20,-10},
-    {20, 20,  0,  0,  0,  0, 20, 20},
-    {20, 30, 10,  0,  0, 10, 30, 20}
-}};
-std::array<std::array<int,8> , 8> white_king_mid_game_table =
-{{
-        {20, 30, 10,  0,  0, 10, 30, 20},
-        {20, 20,  0,  0,  0,  0, 20, 20},
-        {-10,-20,-20,-20,-20,-20,-20,-10},
-        {-20,-30,-30,-40,-40,-30,-30,-20},
-        {-30,-40,-40,-50,-50,-40,-40,-30},
-        {-30,-40,-40,-50,-50,-40,-40,-30},
-        {-30,-40,-40,-50,-50,-40,-40,-30},
-        {-30,-40,-40,-50,-50,-40,-40,-30}
-}};
-std::array<std::array<int,8> , 8> black_king_end_game_table = 
-{{
-    {-50,-40,-30,-20,-20,-30,-40,-50},
-    {-30,-20,-10,  0,  0,-10,-20,-30},
-    {-30,-10, 20, 30, 30, 20,-10,-30},
-    {-30,-10, 30, 40, 40, 30,-10,-30},
-    {-30,-10, 30, 40, 40, 30,-10,-30},
-    {-30,-10, 20, 30, 30, 20,-10,-30},
-    {-30,-30,  0,  0,  0,  0,-30,-30},
-    {-50,-30,-30,-30,-30,-30,-30,-50}
-}};
-std::array<std::array<int,8> , 8> white_king_end_game_table = 
-{{
-    {-50,-40,-30,-20,-20,-30,-40,-50},
-    {-30,-20,-10,  0,  0,-10,-20,-30},
-    {-30,-10, 20, 30, 30, 20,-10,-30},
-    {-30,-10, 30, 40, 40, 30,-10,-30},
-    {-30,-10, 30, 40, 40, 30,-10,-30},
-    {-30,-10, 20, 30, 30, 20,-10,-30},
-    {-30,-30,  0,  0,  0,  0,-30,-30},
-    {-50,-30,-30,-30,-30,-30,-30,-50}
-}};
+using chess::Bitboard;
+using chess::Board;
+using chess::Color;
+using chess::Move;
+using chess::Movelist;
+using chess::PieceType;
 
+// ---------------------------------------------------------------------------
+// 1. Evaluation
+// ---------------------------------------------------------------------------
 
-    
-
-struct poly_book_entry {
-    uint64_t key;
-    uint16_t move;
-    uint16_t weight;
-    uint32_t learn;
-} ;
-
-struct move_score{
-    int score;
-    Move move;
-    move_score(int score, Move move)
-    {
-        this->score = score;
-        this->move = move;
-    }
-    bool operator<(const move_score &other) const
-    {
-        if (score!=other.score)return score > other.score;
-        return uci::moveToUci(move) > uci::moveToUci(other.move);
-    } 
-    bool operator==(const move_score &other) const
-    {
-        return (score == other.score) && (uci::moveToUci(move) == uci::moveToUci( other.move ));
-    }
+// Every positional term has a middlegame and an endgame value. The two totals
+// are blended by how much material is left, so no term switches on abruptly.
+struct Score {
+    int mg = 0;
+    int eg = 0;
+    constexpr Score &operator+=(Score o) { mg += o.mg; eg += o.eg; return *this; }
+    constexpr Score &operator-=(Score o) { mg -= o.mg; eg -= o.eg; return *this; }
 };
-void init();
-int get_polyglot_move_from_uci(string &move);
-bool move_exists(Board &board, string &move);
-void free_book();
-int get_move_from_book(chess::Board &board);
-string get_uci_from_polyglot_move(int move);
-uint16_t bigEndianToLittleEndian16(uint16_t key);
-uint64_t decode_key(uint64_t key);
-void init_book();
-void search_position(Board &board);
-int alpha_beta(int alpha, int beta, int depth, Board & board);
-int evaluate(Board &board);
-bool game_ends(const Board &board);
-// void print_result(const Board &board, bool engine_move);
 
+// Indexed by PieceType: pawn, knight, bishop, rook, queen, king.
+constexpr int PIECE_VALUE[6]  = {100, 300, 320, 500, 900, 0};
+constexpr int PHASE_WEIGHT[6] = {0, 1, 1, 2, 4, 0};
+constexpr int FULL_PHASE      = 24;
 
-void init()
-{
+// Instead of a hand-typed 64-square table, a piece's taste in squares is
+// described by a profile:
+//   rank[r]   bonus for standing on rank r, counted from its own side
+//   file[f]   bonus by distance from the middle: d/e, c/f, b/g, a/h
+//   centre    extra pull towards the four central squares
+struct Profile {
+    int rank[8];
+    int file[4];
+    int centre;
+};
 
-    piece_value[chess::Piece::BLACKBISHOP]=   320;
-    piece_value[chess::Piece::WHITEBISHOP]=   320;
-    piece_value[chess::Piece::WHITEPAWN]=     100;
-    piece_value[chess::Piece::BLACKPAWN]=     100;
-    piece_value[chess::Piece::BLACKKNIGHT]=   300;
-    piece_value[chess::Piece::WHITEKNIGHT]=   300;
-    piece_value[chess::Piece::WHITEROOK]=     500;
-    piece_value[chess::Piece::BLACKROOK]=     500;
-    piece_value[chess::Piece::WHITEQUEEN]=    900;
-    piece_value[chess::Piece::BLACKQUEEN]=    900;
+constexpr Profile MIDDLEGAME[6] = {
+    {{0, -5, 0, 8, 14, 25, 50, 0},           {5, 3, 0, -4},     2},  // pawn: take the centre
+    {{-20, -10, 0, 5, 10, 10, 0, -15},       {5, 3, -5, -20},   2},  // knight: avoid the rim
+    {{-10, 3, 5, 5, 5, 5, 0, -5},            {3, 2, 1, -5},     1},  // bishop: leave the back rank
+    {{0, -5, -5, -5, -3, 0, 20, 8},          {4, 2, 0, -3},     0},  // rook: seventh rank
+    {{-5, 2, 3, 2, 2, 0, 0, -5},             {1, 1, 0, -4},     1},  // queen: no strong opinion
+    {{15, 5, -20, -35, -45, -50, -50, -50},  {-12, -8, 15, 10}, 0},  // king: castle and stay home
+};
 
+constexpr Profile ENDGAME[6] = {
+    {{0, -5, 0, 10, 25, 45, 75, 0},          {0, 0, 2, 4},      0},  // pawn: run
+    {{-20, -10, 0, 5, 8, 5, -5, -20},        {5, 3, -5, -20},   2},
+    {{-8, -3, 2, 5, 5, 3, 0, -5},            {3, 2, 0, -5},     1},
+    {{0, 0, 0, 3, 5, 8, 12, 8},              {0, 0, 0, 0},      0},
+    {{-15, -8, 0, 8, 12, 10, 5, 0},          {4, 2, 0, -6},     2},
+    {{-30, -10, 5, 15, 20, 15, 0, -20},      {10, 5, -3, -15},  2},  // king: come out and fight
+};
 
-
-    mp[chess::Piece::BLACKPAWN] = 
-    {{
-        {0,0,0,0,0,0,0,0},
-        {50,50,50,50,50,50,50,50},
-        {10,10,25,30,30,25,10,10},
-        {5,5,10,25,25,10,5,5},
-        {0,0,0,20,20,0,0,0},
-        {5,-5,-10,0,0,-10,-5,5},
-        {5,10,10,-20,-20,10,10,5},
-        {0,0,0,0,0,0,0,0}
-    }};
-    mp[chess::Piece::WHITEPAWN] = 
-    {{
-        {0,0,0,0,0,0,0,0},
-        {5,10,10,-20,-20,10,10,5},
-        {5,-5,-10,0,0,-10,-5,5},
-        {0,0,0,20,20,0,0,0},
-        {5,5,10,25,25,10,5,5},
-        {10,10,25,30,30,25,10,10},
-        {50,50,50,50,50,50,50,50},
-        {0,0,0,0,0,0,0,0},
-    }};
-    mp[chess::Piece::BLACKKNIGHT] =
-    {{
-        {-50,-30,-20,-20,-20,-20,-30,-50},
-        {-40,-20,0,5,5,0,-20,-40},
-        {-20,5,10,15,15,10,5,-20},
-        {-20,-10,15,20,20,15,-10,-20},
-        {-20,-10,15,20,20,15,-10,-20},
-        {-20,-5,10,15,15,10,-5,-20},
-        {-40,-20,0,5,5,0,-20,-40},
-        {-50,-30,-20,-20,-20,-20,-30,-50}
-    }};
-    mp[chess::Piece::WHITEKNIGHT] =
-    {{
-        {-50,-30,-20,-20,-20,-20,-30,-50},
-        {-40,-20,0,5,5,0,-20,-40},
-        {-20,-5,10,15,15,10,-5,-20},
-        {-20,-10,15,20,20,15,-10,-20},
-        {-20,-10,15,20,20,15,-10,-20},
-        {-20,5,10,15,15,10,5,-20},
-        {-40,-20,0,5,5,0,-20,-40},
-        {-50,-30,-20,-20,-20,-20,-30,-50}
-    }};
-    mp[chess::Piece::BLACKBISHOP] =
-    {{
-        {-20, -10, -10, -10, -10, -10, -10, -20 },
-        {-10, 5, 0, 0, 0, 0, 5, -10}, 
-        {-10, 10, 10, 10, 10, 10, 10, -10},
-        {-10, 5, 10, 10, 10, 10, 5, -10}, 
-        {-10, 5, 5, 10, 10, 5, 5, -10}, 
-        {-10, 0, 5, 10, 10, 5, 0, -10}, 
-        {-10, 0, 0, 0, 0, 0, 0, -10}, 
-        {-20, -10, -10, -10, -10, -10, -10, -20}
-    }};
-    mp[chess::Piece::WHITEBISHOP] =
-    {{
-        {-20, -10, -10, -10, -10, -10, -10, -20},
-        {-10, 0, 0, 0, 0, 0, 0, -10}, 
-        {-10, 0, 5, 10, 10, 5, 0, -10}, 
-        {-10, 5, 5, 10, 10, 5, 5, -10}, 
-        {-10, 5, 10, 10, 10, 10, 5, -10}, 
-        {-10, 10, 10, 10, 10, 10, 10, -10},
-        {-10, 5, 0, 0, 0, 0, 5, -10}, 
-        {-20, -10, -10, -10, -10, -10, -10, -20 }        
-    }};
-    mp[chess::Piece::BLACKQUEEN]=
-    {{
-        {-20,-10,-10, -5, -5,-10,-10,-20},
-        {-10,  0,  0,  0,  0,  0,  0,-10},
-        {-10,  0,  5,  5,  5,  5,  0,-10},
-        {-5,  0,  5,  5,  5,  5,  0, -5},
-        { 0,  0,  5,  5,  5,  5,  0, -5},
-        {-10,  5,  5,  5,  5,  5,  0,-10},
-        {-10,  0,  5,  0,  0,  0,  0,-10},
-        {-20,-10,-10, -5, -5,-10,-10,-20}
-
-    }};
-    mp[chess::Piece::WHITEQUEEN]=
-    {{
-        {-20,-10,-10, -5, -5,-10,-10,-20},
-        {-10,  0,  5,  0,  0,  0,  0,-10},
-        {-10,  5,  5,  5,  5,  5,  0,-10},
-        { 0,  0,  5,  5,  5,  5,  0, -5},
-        {-5,  0,  5,  5,  5,  5,  0, -5},
-        {-10,  0,  5,  5,  5,  5,  0,-10},
-        {-10,  0,  0,  0,  0,  0,  0,-10},
-        {-20,-10,-10, -5, -5,-10,-10,-20}
-    }};
-    mp[chess::Piece::BLACKROOK]=
-    {{
-        {0,10,10,10,10,10,10,0},
-        {30,30,30,30,30,30,30,30},
-        {-5,0,0,0,0,0,0,-5},
-        {-5,0,0,0,0,0,0,0},
-        {-5,0,0,0,0,0,0,-5},
-        {-5,0,0,0,0,0,0,-5},
-        {-5,0,5,5,5,5,0,5},
-        {-5,0,5,5,5,5,0,-5}
-
-    }};
-    mp[chess::Piece::WHITEROOK]=
-    {{
-        {-5,0,5,5,5,5,0,-5},
-        {-5,0,5,5,5,5,0,5},
-        {-5,0,0,0,0,0,0,-5},
-        {-5,0,0,0,0,0,0,-5},
-        {-5,0,0,0,0,0,0,0},
-        {-5,0,0,0,0,0,0,-5},
-        {30,30,30,30,30,30,30,30},
-        {0,10,10,10,10,10,10,0}   
-    }};
+constexpr int profile_value(const Profile &p, int square) {
+    const int rank = square / 8, file = square % 8;
+    const int from_mid_file = file < 4 ? 3 - file : file - 4;
+    const int from_mid_rank = rank < 4 ? 3 - rank : rank - 4;
+    return p.rank[rank] + p.file[from_mid_file] +
+           p.centre * (3 - from_mid_file) * (3 - from_mid_rank);
 }
 
+// Material and profile combined, from White's point of view. Black reads the
+// same tables through a vertical flip (square ^ 56).
+constexpr auto SQUARE_SCORE = [] {
+    std::array<std::array<Score, 64>, 6> table{};
+    for (int piece = 0; piece < 6; piece++)
+        for (int sq = 0; sq < 64; sq++)
+            table[piece][sq] = {PIECE_VALUE[piece] + profile_value(MIDDLEGAME[piece], sq),
+                                PIECE_VALUE[piece] + profile_value(ENDGAME[piece], sq)};
+    return table;
+}();
 
-int opening_entries_count = 0;
-poly_book_entry * entries;
+inline Score evaluate_side(const Board &board, Color side, int &phase) {
+    const bool white = side == Color::WHITE;
+    Score total;
 
-
-const int MAX_DEPTH = 32;
-const int INFINITE = 1000000;
-
-const int Pawn_isolated = -10;
-const int WhitePassedPawn[8] = {0,5,10,20,35,60,100,200};
-const int BlackPassedPawn[8] = {200,100,60,35,20,10,5,0};
-const int rook_open_file = 10;
-const int rook_semi_open_file = 5;
-const int queen_open_file = 5;
-const int queen_semi_open_file = 3;
-bool first_move = false;
-unordered_map<uint64_t,  pair< pair<  pair<Move,int> , int > ,char> >   hash_table; // Move, Score, Depth, Flag
-
-uint64_t file_mask[8];
-uint64_t rank_mask[8];
-uint64_t black_passers[64];
-uint64_t white_passers[64]; // Passer is a pawn which has No enemy pawn in front of it in either its own file or any of the adjacent files
-uint64_t isolated_pawns[64]; // A pawn with no friendly pawn (i.e of same color) of either of the adjacent files
-
-
-// Move search_history[13][64];
-Move killers[2][MAX_DEPTH]; 
-
-int get_polyglot_move_from_uci(string &move)
-{
-    int from = (move[0]-'a') + 8*(move[1]-'1');
-    int to = (move[2]-'a') + 8*(move[3]-'1');
-    if (move.length()==5)
-    {
-        switch (move[4])
-        {
-        case 'q':
-            return (from << 6) | to | (4 << 12);
-        case 'r':
-            return (from << 6) | to | (3 << 12);
-        case 'b':
-            return (from << 6) | to | (2 << 12);
-        case 'n':
-            return (from << 6) | to | (1 << 12);
-        default:
-            break;
+    for (int piece = 0; piece < 6; piece++) {
+        Bitboard squares = board.pieces(PieceType(static_cast<PieceType::underlying>(piece)), side);
+        while (!squares.empty()) {
+            const int sq = squares.pop();
+            total += SQUARE_SCORE[piece][white ? sq : sq ^ 56];
+            phase += PHASE_WEIGHT[piece];
         }
     }
-    return (from << 6) | to;
+    return total;
 }
-void clear_data()
-{
-    int index1,index2;
-   
-    for (index1 = 0 ; index1 < 2; index1++)
-    {
-        for (index2 = 0 ; index2 < MAX_DEPTH ; index2++)
-        {
-            killers[index1][index2] = 0;
-        }
-    }
-    
-}
-bool endgame(int *count, chess::Color color)
-{
-    if (color == Color::WHITE)
-    {
-        if (count[10]==0 || (count[9]==1 && count[7]+count[8]<=1) || (count[9]==0 && count[7]+count[8]<=3))
-        {
-            return true;
-        }
-    }
-    else
-    {
-        if (count[4]==0 || (count[3]==1 && count[1]+count[2]<=1) || (count[3]==0 && count[1]+count[2]<=3))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-bool dead_draw(int *count)
-{
-    
-    if (count[0] == 0 && count[3] == 0 && count[4] == 0 && count[6]==0 && count[9]==0 && count[10]==0)
-    {
-        cout << count[0] << count[3] << count[4] << count[6] << count[9] << count[10] << "\n";
-        if ((count[1]+count[2]<=1) && (count[7]+count[8]<=1))
-        {
-            return true;
-        }
-        if (count[1]==2 && count[2]==0 && (count[7]+count[8])<=1)
-        {
-            return true;
-        }
-        if (count[7]==2 && count[8]==0 && (count[1]+count[2])<=1)
-        {
-            return true;
-        }
-        if (count[1]==0 && count[7]==0 && ((count[2]==2 && count[8]==1) || (count[2]==1 && count[8]==2)))
-        {
-            return true;
-        }
-        
-    }   
-    return false;
-}
-void print_board_given_int(uint64_t temp)
-{
-    for (int i = 0 ; i < 64 ; i++)
-    {
-        if (i%8==0) cout << "\n";
-        cout << ((1ULL<<i) & temp ? 1 : 0) << " ";
-    }
-    cout << "\n";
 
+// Static score in centipawns for the side to move.
+inline int evaluate(const Board &board) {
+    if (board.isInsufficientMaterial()) return 0;
+    int phase = 0;
+    Score score = evaluate_side(board, Color::WHITE, phase);
+    score -= evaluate_side(board, Color::BLACK, phase);
+    phase = std::min(phase, FULL_PHASE);
+    const int white_view = (score.mg * phase + score.eg * (FULL_PHASE - phase)) / FULL_PHASE;
+    return board.sideToMove() == Color::WHITE ? white_view : -white_view;
 }
-void init_eval_masks()
-{
-    map<Piece,int> count_of_pieces;
 
-    for (int line = 0 ; line < 8 ; line++)
-    {
-        file_mask[line] = 0;
-        rank_mask[line] = 0;
-    }
-    for (int rank = 0; rank < 8 ; rank++)
-    {
-        for (int file = 0 ;  file < 8 ; file++)
-        {
-            int sq = 8*rank + file;
-            file_mask[file] |= (1ULL<<sq);
-            rank_mask[rank] |= (1ULL<<sq);
-        }
-    }
-    
-    for (int i = 0 ; i < 64 ; i++)
-    {
-        black_passers[i] = white_passers[i] = isolated_pawns[i] = 0;
-    }
-    for (int i = 0 ; i < 64 ; i++)
-    {
-        int target_sq = i+8;
-        while (target_sq < 64)
-        {
-            white_passers[i] |= (1ULL<<target_sq);
-            target_sq += 8;
-        }
-        target_sq = i-8;
-        while (target_sq >= 0)
-        {
-            black_passers[i] |= (1ULL<<target_sq);
-            target_sq -= 8;
-        }
+// ---------------------------------------------------------------------------
+// 2. Hash table
+// ---------------------------------------------------------------------------
 
-        if ((i & 7) !=0) // Not the leftmost column (or a-file)
-        {
-            isolated_pawns[i] |= file_mask[(i&7)-1];
-            target_sq = i + 7;
-            while (target_sq < 64)
-            {
-                white_passers[i] |= (1ULL << (target_sq));
-                target_sq += 8;
+constexpr int MAX_DEPTH = 32;
+constexpr int INFINITE  = 31000;
+constexpr int MATE      = 30000;           // being mated right now scores -MATE
+constexpr int MATE_ZONE = MATE - 1000;     // anything beyond this is a forced mate
+
+enum class Bound : std::uint8_t { None, Exact, Lower, Upper };
+
+struct HashEntry {
+    std::uint64_t key   = 0;
+    std::uint16_t move  = 0;
+    std::int16_t  score = 0;
+    std::uint8_t  depth = 0;
+    Bound         bound = Bound::None;
+    std::uint8_t  age   = 0;
+};
+
+// One slot per index, so memory is fixed at construction. A slot is kept only
+// if it holds a deeper result for the same position from the current search.
+class HashTable {
+  public:
+    explicit HashTable(int size_log2) : slots_(std::size_t{1} << size_log2) {}
+
+    void clear() { std::fill(slots_.begin(), slots_.end(), HashEntry{}); }
+    void new_search() { age_++; }
+
+    const HashEntry *find(std::uint64_t key) const {
+        const HashEntry &e = slots_[key & (slots_.size() - 1)];
+        return e.bound != Bound::None && e.key == key ? &e : nullptr;
+    }
+
+    void store(std::uint64_t key, Move move, int score, int depth, Bound bound) {
+        HashEntry &e = slots_[key & (slots_.size() - 1)];
+        if (e.key == key && e.age == age_ && e.depth > depth) return;
+        e = {key, move.move(), static_cast<std::int16_t>(score), static_cast<std::uint8_t>(depth), bound, age_};
+    }
+
+  private:
+    std::vector<HashEntry> slots_;
+    std::uint8_t age_ = 0;
+};
+
+// ---------------------------------------------------------------------------
+// 3. Search
+// ---------------------------------------------------------------------------
+
+struct Limits {
+    int depth       = MAX_DEPTH;
+    int movetime_ms = 0;  // 0 means no time limit
+};
+
+struct SearchResult {
+    Move best = Move(Move::NO_MOVE);
+    int score = 0;               // centipawns for the side to move
+    int depth = 0;               // last fully searched depth
+    std::uint64_t nodes = 0;
+    double seconds = 0;
+    std::vector<Move> line;      // expected continuation, starting with `best`
+};
+
+// Moves until mate: positive if the side to move mates, negative if it is
+// mated, 0 if the score is not a forced mate.
+inline int mate_in(int score) {
+    if (score > MATE_ZONE) return (MATE - score + 1) / 2;
+    if (score < -MATE_ZONE) return -(MATE + score + 1) / 2;
+    return 0;
+}
+
+class Searcher {
+  public:
+    using Report = std::function<void(const SearchResult &)>;
+
+    explicit Searcher(int hash_size_log2 = 20) : hash_(hash_size_log2) {}  // 2^20 slots = 16 MB
+
+    void clear() { hash_.clear(); }
+
+    // Deepens one ply at a time until a limit is hit and returns the last
+    // completed depth. `report` is called after each completed depth.
+    SearchResult search(Board board, Limits limits, const Report &report = {}) {
+        start_ = Clock::now();
+        limit_ms_ = limits.movetime_ms;
+        nodes_ = 0;
+        stopped_ = false;
+        killers_ = {};
+        hash_.new_search();
+
+        SearchResult result;
+        const int max_depth = std::clamp(limits.depth, 1, MAX_DEPTH);
+        for (int depth = 1; depth <= max_depth; depth++) {
+            may_stop_ = depth > 1;  // depth 1 always finishes, so there is always a move
+            const int score = negamax(board, -INFINITE, INFINITE, depth, 0);
+            if (stopped_) break;
+
+            result.score = score;
+            result.depth = depth;
+            result.line.assign(line_[0].begin(), line_[0].begin() + line_length_[0]);
+            if (result.line.empty()) break;  // checkmate or stalemate on the board
+            result.best = result.line.front();
+            result.nodes = nodes_;
+            result.seconds = elapsed_ms() / 1000.0;
+            if (report) report(result);
+
+            // A mate that fits inside the searched depth cannot be improved on.
+            if (std::abs(score) > MATE_ZONE && MATE - std::abs(score) <= depth) break;
+        }
+        result.nodes = nodes_;
+        result.seconds = elapsed_ms() / 1000.0;
+        return result;
+    }
+
+  private:
+    using Clock = std::chrono::steady_clock;
+
+    double elapsed_ms() const {
+        return std::chrono::duration<double, std::milli>(Clock::now() - start_).count();
+    }
+
+    bool out_of_time() {
+        if (!stopped_ && may_stop_ && limit_ms_ > 0 && nodes_ % 1024 == 0) stopped_ = elapsed_ms() >= limit_ms_;
+        return stopped_;
+    }
+
+    // Mate scores count plies from the root, but a hash entry can be reached at
+    // any ply. Store them relative to the entry's own position instead.
+    static int to_hash(int score, int ply) {
+        return score > MATE_ZONE ? score + ply : score < -MATE_ZONE ? score - ply : score;
+    }
+    static int from_hash(int score, int ply) {
+        return score > MATE_ZONE ? score - ply : score < -MATE_ZONE ? score + ply : score;
+    }
+
+    // Order: hash move, captures (biggest victim, then smallest attacker),
+    // killers, everything else.
+    void score_moves(const Board &board, Movelist &moves, std::uint16_t hash_move, int ply) const {
+        for (Move &move : moves) {
+            int order = 0;
+            if (move.move() == hash_move) {
+                order = 30000;
+            } else if (board.isCapture(move)) {
+                const int victim = move.typeOf() == Move::ENPASSANT ? 0 : int(board.at<PieceType>(move.to()));
+                const int attacker = int(board.at<PieceType>(move.from()));
+                order = 10000 + 10 * victim - attacker;
+            } else if (move == killers_[ply][0]) {
+                order = 9000;
+            } else if (move == killers_[ply][1]) {
+                order = 8000;
             }
-            target_sq = i - 9;
-            while (target_sq >= 0)
-            {
-                black_passers[i] |= (1ULL << (target_sq));
-                target_sq -= 8;
-            }
-        } 
-        if ((i&7)!=7) // Not the righmost column (or h-file)
-        {
-            isolated_pawns[i] |= file_mask[(i&7)+1];
+            move.setScore(static_cast<std::int16_t>(order));
+        }
+    }
 
-            target_sq = i + 9;
-            while (target_sq < 64)
-            {
-                white_passers[i] |= (1ULL << (target_sq));
-                target_sq += 8;
-            }
-            target_sq = i - 7;
-            while (target_sq >= 0)
-            {
-                black_passers[i] |= (1ULL << (target_sq));
-                target_sq -= 8;
+    // Selection sort, one step at a time: a cutoff usually comes early, so
+    // sorting the whole list would be wasted work.
+    static Move take_best(Movelist &moves, int from) {
+        int best = from;
+        for (int i = from + 1; i < moves.size(); i++)
+            if (moves[i].score() > moves[best].score()) best = i;
+        std::swap(moves[from], moves[best]);
+        return moves[from];
+    }
+
+    void extend_line(int ply, Move move) {
+        line_[ply][0] = move;
+        std::copy_n(line_[ply + 1].begin(), line_length_[ply + 1], line_[ply].begin() + 1);
+        line_length_[ply] = line_length_[ply + 1] + 1;
+    }
+
+    int negamax(Board &board, int alpha, int beta, int depth, int ply) {
+        nodes_++;
+        line_length_[ply] = 0;
+        if (out_of_time()) return 0;
+        if (ply > 0 && board.isRepetition(1)) return 0;
+
+        // At the horizon, only a side in check still needs the mate test below.
+        if (depth == 0 && !board.isHalfMoveDraw() && !board.inCheck()) return evaluate(board);
+
+        Movelist moves;
+        chess::movegen::legalmoves(moves, board);
+        if (moves.empty()) return board.inCheck() ? -MATE + ply : 0;
+        if (ply > 0 && board.isHalfMoveDraw()) return 0;
+        if (depth == 0) return evaluate(board);
+
+        const std::uint64_t key = board.hash();
+        const int original_alpha = alpha;
+        std::uint16_t hash_move = 0;
+        if (const HashEntry *entry = hash_.find(key)) {
+            hash_move = entry->move;
+            if (ply > 0 && entry->depth >= depth) {
+                const int score = from_hash(entry->score, ply);
+                if (entry->bound == Bound::Exact) return score;
+                if (entry->bound == Bound::Lower) alpha = std::max(alpha, score);
+                if (entry->bound == Bound::Upper) beta = std::min(beta, score);
+                if (alpha >= beta) return score;
             }
         }
-    }
-}
-int basic_evaluation(Board &board)
-{
-    if (board.isInsufficientMaterial())
-    {
-        return 0;
-    }
-    int count[13];
-    for (int i = 0 ; i < 13 ; i++) count[i] = 0;
-    int white = 0 , black = 0;
-    for (int row = 0 ; row < 8 ; row++)
-    {
-        for (int col = 0 ; col < 8 ; col++)
-        {
-            Piece piece_present = board.at(Square(8*row+col));
-            if (piece_present.color() == Color::BLACK)
-            {
-                assert(piece_present > 5);
-            }
-            count[piece_present]++;
-        }
-    }
-    bool endgame_yet_white = endgame(count,Color::WHITE);
-    bool endgame_yet_black = endgame(count,Color::BLACK);
-    for (int row = 0 ; row < 8 ; row++)
-    {
-        for (int col = 0 ; col < 8 ; col++)
-        {
-            Piece piece_present = board.at(Square(8*row+col));
-            
-            if (piece_present == Piece::NONE)
-            {
-                continue;
-            }
-            else if(piece_present == Piece::WHITEKING || piece_present == Piece::BLACKKING)
-            {
-                if (piece_present == Piece::WHITEKING)
-                {
-                    if (endgame_yet_white)
-                    {
-                        white += white_king_end_game_table[row][col];
-                    }
-                    else
-                    {
-                        white += white_king_mid_game_table[row][col];
-                    }
-                    
-                }
-                else
-                {
-                    if (endgame_yet_black)
-                    {
-                        black += black_king_end_game_table[row][col];
-                    }
-                    else
-                    {
-                        black += black_king_mid_game_table[row][col];
-                    }
+        const int searched_beta = beta;
+
+        score_moves(board, moves, hash_move, ply);
+        int best_score = -INFINITE;
+        Move best_move = moves[0];
+        for (int i = 0; i < moves.size(); i++) {
+            const Move move = take_best(moves, i);
+            board.makeMove(move);
+            const int score = -negamax(board, -beta, -alpha, depth - 1, ply + 1);
+            board.unmakeMove(move);
+            if (stopped_) return 0;  // unfinished: must not reach the hash table
+
+            if (score > best_score) {
+                best_score = score;
+                best_move = move;
+                if (score > alpha) {
+                    alpha = score;
+                    extend_line(ply, move);
                 }
             }
-            else{
-                
-                int curr = piece_value[piece_present] + mp[piece_present][row][col];
-                // cout << row << " " << col << " " << curr << "\n"; 
-                // cout << piece_present << " " << curr << "\n"; 
-                if (piece_present.color() == Color::BLACK)
-                {
-                    black += curr;
+            if (alpha >= beta) {
+                if (!board.isCapture(move) && move != killers_[ply][0]) {
+                    killers_[ply][1] = killers_[ply][0];
+                    killers_[ply][0] = move;
                 }
-                else
-                {
-                    white += curr;
-                }
-                // if (piece_present == Piece::WHITEPAWN)
-                // {
-                //     if (white_passers[8*row+col] & board.pieces(PieceType::PAWN,Color::BLACK))
-                //     {
-                //         white += WhitePassedPawn[col];
-                //         // cout << row << col << "passer" << endl;
-                //     }
-                //     if (isolated_pawns[8*row+col] & board.pieces(PieceType::PAWN,Color::WHITE))
-                //     {
-                //         white += Pawn_isolated;
-                //         // cout << row << col << "isolated" << endl;
-                //     }
-                    
-                // }
-                // if (piece_present == Piece::BLACKPAWN)
-                // {
-                //     if (black_passers[8*row+col] & board.pieces(PieceType::PAWN,Color::WHITE))
-                //     {
-                //         black += BlackPassedPawn[col];
-                //         cout << row << col << "passer" << endl;
-                //     }
-                //     if (isolated_pawns[8*row+col] & board.pieces(PieceType::PAWN,Color::BLACK))
-                //     {
-                //         black += Pawn_isolated;
-                //         cout << row << col << "isolated" << endl;
-                //     }
-                    
-                // }
-                // if (piece_present == Piece::WHITEROOK)
-                // {
-                //     if (!(file_mask[col] & board.pieces(PieceType::PAWN)))
-                //     {
-                //         white += rook_open_file;
-                //     }
-                //     else if (!(file_mask[col] & board.pieces(PieceType::PAWN,Color::WHITE)))
-                //     {
-                //         white += rook_semi_open_file;
-                //     }
-                // }
-                // if (piece_present == Piece::WHITEQUEEN)
-                // {
-                //     if (!(file_mask[col] & board.pieces(PieceType::PAWN)))
-                //     {
-                //         white += queen_open_file;
-                //     }
-                //     else if (!(file_mask[col] & board.pieces(PieceType::PAWN,Color::WHITE)))
-                //     {
-                //         white += queen_semi_open_file;
-                //     }
-                // }
-                // if (piece_present == Piece::BLACKROOK)
-                // {
-                //     if (!(file_mask[col] & board.pieces(PieceType::PAWN)))
-                //     {
-                //         black += rook_open_file;
-                //     }
-                //     else if (!(file_mask[col] & board.pieces(PieceType::PAWN,Color::BLACK)))
-                //     {
-                //         black += rook_semi_open_file;
-                //     }
-                // }
-                // if (piece_present == Piece::BLACKQUEEN)
-                // {
-                //     if (!(file_mask[col] & board.pieces(PieceType::PAWN)))
-                //     {
-                //         black += queen_open_file;
-                //     }
-                //     else if (!(file_mask[col] & board.pieces(PieceType::PAWN,Color::WHITE)))
-                //     {
-                //         black += queen_semi_open_file;
-                //     }
-                // }
-            }
-
-
-        }
-    }
-    // if (dead_draw(count))
-    // {
-    //     cout << "D";
-    //     return 0;
-    // }
-    return white-black;
-}
-
-int evaluate(Board &board)
-{
-    if (board.sideToMove() == Color::WHITE) return basic_evaluation(board);
-    return -1*basic_evaluation(board);
-}
-
-
-int alpha_beta(int alpha, int beta, int depth, Board & board,int& num_nodes, int num_ply = 0)
-{
-    num_nodes++;
-    if (depth == 0)
-    {
-        return evaluate(board);
-    }
-    if ((board.isHalfMoveDraw() || board.isRepetition(2)) && num_ply!=0)
-    {
-        return 0;
-    }
-    bool color = (board.sideToMove() == Color::WHITE);
-    Movelist moves;
-    movegen::legalmoves(moves,board);
-    Move best_move = -1; 
-    if (moves.size()==0)
-    {
-        if (!board.inCheck())
-        {
-            return 0; // Stalemate
-        }
-        
-        return -INFINITE + MAX_DEPTH - depth;
-    }
-    if (hash_table.find(board.zobrist())!=hash_table.end())
-    {
-        auto temp = hash_table[board.zobrist()];
-        if (temp.first.second >= depth)
-        {
-            if (temp.second == 'E')
-            {
-                return temp.first.first.second;
-            }
-            else if (temp.second=='L')
-            {
-                alpha = max(alpha,temp.first.first.second);
-            }
-            else
-            {
-                beta = min(beta,temp.first.first.second);
-            }
-            if (alpha >= beta)
-            {
-                return temp.first.first.second;
+                break;
             }
         }
-        
-        best_move = temp.first.first.first;
-    }
-   
-    
-    
-    int value = -INFINITE;
-    
-    set<move_score> move_set_ordered;
-    for (auto move:moves)
-    {
-        if (move == best_move )
-        {
-            move_set_ordered.insert(move_score(10000,move));
-        }
-        if (board.isCapture(move))
-        {
-            move_set_ordered.insert(move_score(piece_value_index[board.at(move.to())] - piece_value_index[board.at(move.from())],move));
-            /*Wrong value for en-passants.Shouldn't affect the search too much though*/
-        }
-        
-        
-        else if (killers[0][num_ply] == move)
-        {
-            move_set_ordered.insert(move_score(-2000,move));
-        }
-        else if (killers[1][num_ply] == move)
-        {
-            move_set_ordered.insert(move_score(-3000,move));
-        }
-        else
-        {
-            move_set_ordered.insert(move_score(-10000,move));
-        }
-    }
-    for (auto Move : move_set_ordered)
-    {
-       
-        board.makeMove(Move.move);
-        int val = -alpha_beta(-beta,-alpha,depth-1,board,num_nodes,num_ply+1);
-        board.unmakeMove(Move.move);
-    
-        if (value < val)
-        {
-            value = val;
-            best_move = Move.move;
-            alpha = max(alpha,val);
-        }
-        
-        if (alpha >= beta)
-        {
-            if (!board.isCapture(Move.move))
-            {
-                killers[1][num_ply] = killers[0][num_ply];
-                killers[0][num_ply] = Move.move;
-            }
-            hash_table[board.zobrist()] = make_pair(make_pair(make_pair(best_move,value),depth),'L');
-            return value;
 
-        }
-
+        const Bound bound = best_score >= searched_beta    ? Bound::Lower
+                            : best_score <= original_alpha ? Bound::Upper
+                                                           : Bound::Exact;
+        hash_.store(key, best_move, to_hash(best_score, ply), depth, bound);
+        return best_score;
     }
-    if (alpha == value) // It means we have improved 
-    {
-        string temp = uci::moveToUci(best_move);
-        hash_table[board.zobrist()] = make_pair(make_pair(make_pair(best_move,value),depth),'E');
+
+    HashTable hash_;
+    std::array<std::array<Move, 2>, MAX_DEPTH + 1> killers_{};
+    std::array<std::array<Move, MAX_DEPTH + 2>, MAX_DEPTH + 2> line_{};
+    std::array<int, MAX_DEPTH + 2> line_length_{};
+    Clock::time_point start_;
+    int limit_ms_ = 0;
+    std::uint64_t nodes_ = 0;
+    bool stopped_ = false;
+    bool may_stop_ = false;
+};
+
+// ---------------------------------------------------------------------------
+// 4. Opening book
+// ---------------------------------------------------------------------------
+
+// Polyglot format: 16-byte big-endian records (key, move, weight, learn),
+// sorted by key. Keys match Board::hash().
+class OpeningBook {
+  public:
+    struct Entry {
+        std::uint64_t key;
+        std::uint16_t move;
+        std::uint16_t weight;
+    };
+
+    bool load(const std::string &path) {
+        std::ifstream file(path, std::ios::binary);
+        if (!file) return false;
+        const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        return load(reinterpret_cast<const unsigned char *>(bytes.data()), bytes.size());
+    }
+
+    bool load(const unsigned char *data, std::size_t size) {
+        entries_.clear();
+        for (std::size_t at = 0; at + RECORD_SIZE <= size; at += RECORD_SIZE)
+            entries_.push_back({read_big_endian(data + at, 8),
+                                static_cast<std::uint16_t>(read_big_endian(data + at + 8, 2)),
+                                static_cast<std::uint16_t>(read_big_endian(data + at + 10, 2))});
+        const auto by_key = [](const Entry &a, const Entry &b) { return a.key < b.key; };
+        if (!std::is_sorted(entries_.begin(), entries_.end(), by_key))
+            std::stable_sort(entries_.begin(), entries_.end(), by_key);
+        return !entries_.empty();
+    }
+
+    const std::vector<Entry> &entries() const { return entries_; }
+
+    // Legal book moves for this position with their weights.
+    std::vector<std::pair<Move, int>> moves(const Board &board) const {
+        std::vector<std::pair<Move, int>> found;
+        Movelist legal;
+        chess::movegen::legalmoves(legal, board);
+        const std::uint64_t key = board.hash();
+        auto it = std::lower_bound(entries_.begin(), entries_.end(), key,
+                                   [](const Entry &e, std::uint64_t k) { return e.key < k; });
+        for (; it != entries_.end() && it->key == key; ++it)
+            for (const Move &move : legal)
+                if (matches(move, it->move)) found.emplace_back(move, it->weight);
+        return found;
+    }
+
+    // The most popular move, or NO_MOVE when out of book.
+    Move best(const Board &board) const {
+        Move choice(Move::NO_MOVE);
+        int top = -1;
+        for (const auto &[move, weight] : moves(board))
+            if (weight > top) { choice = move; top = weight; }
+        return choice;
+    }
+
+    // A random move, in proportion to its weight, or NO_MOVE when out of book.
+    template <typename Rng>
+    Move pick(const Board &board, Rng &rng) const {
+        const auto options = moves(board);
+        int total = 0;
+        for (const auto &option : options) total += option.second;
+        if (total == 0) return best(board);
+        int ticket = std::uniform_int_distribution<int>(0, total - 1)(rng);
+        for (const auto &[move, weight] : options)
+            if ((ticket -= weight) < 0) return move;
+        return best(board);
+    }
+
+  private:
+    static constexpr std::size_t RECORD_SIZE = 16;
+
+    static std::uint64_t read_big_endian(const unsigned char *p, int bytes) {
+        std::uint64_t value = 0;
+        while (bytes--) value = value << 8 | *p++;
         return value;
     }
-    hash_table[board.zobrist()] = make_pair(make_pair(make_pair(best_move,value),depth),'U');
-    return value;
+
+    // Book moves pack promotion (3 bits), from (6) and to (6). Castling is
+    // king-takes-rook, which is also how chess.hpp represents it.
+    static bool matches(const Move &move, int packed) {
+        const int promotion = move.typeOf() == Move::PROMOTION ? int(move.promotionType()) : 0;
+        return packed == (promotion << 12 | move.from().index() << 6 | move.to().index());
+    }
+
+    std::vector<Entry> entries_;
+};
+
+// ---------------------------------------------------------------------------
+// 5. Command line
+// ---------------------------------------------------------------------------
+
+inline bool game_over(const Board &board) {
+    return board.isGameOver().second != chess::GameResult::NONE;
 }
 
-void search_position(Board &board)
-{
-    int num_nodes = 0;
-    Move best_move;
-    int best_score = -INFINITE;
-    
-    clear_data();
-
-    std::chrono::time_point<std::chrono::system_clock> start;
-    start = std::chrono::system_clock::now();
-
-    int time_allowed = (first_move ? 15 : 8);
-    for (int current_depth = 1 ; current_depth <= MAX_DEPTH ; current_depth++)
-    {
-        best_score = alpha_beta(-INFINITE,INFINITE,current_depth,board,num_nodes);
-        best_move = hash_table[board.zobrist()].first.first.first;
-
-        auto cur = std::chrono::system_clock::now();
-        cout << current_depth << " " << uci::moveToUci( best_move )<< "\n";
-        std::chrono::duration<double> elapsed_seconds = cur - start;
-        if (elapsed_seconds.count() > time_allowed) break;
-    }
-    cout << "Number of nodes visited is " << num_nodes << "\n";
+// The legal move written as `text` in UCI notation, or NO_MOVE.
+inline Move parse_move(const Board &board, const std::string &text) {
+    Movelist legal;
+    chess::movegen::legalmoves(legal, board);
+    for (const Move &move : legal)
+        if (chess::uci::moveToUci(move) == text) return move;
+    return Move(Move::NO_MOVE);
 }
 
-
-
-void init_book()
-{
-    std::ifstream open_file("Titans.bin",std::ios::binary);
-    if (!open_file)
-    {
-        exit(1);
+class Game {
+  public:
+    explicit Game(const std::string &fen) : board_(fen), rng_(std::random_device{}()) {
+        // Works from the repository root as well as from engine/.
+        if (!book_.load("Titans.bin") && !book_.load("engine/Titans.bin"))
+            std::cout << "Titans.bin not found, playing without an opening book\n";
     }
-    else
-    {
-        open_file.seekg(0,open_file.end);
-        long long position = open_file.tellg();
 
-        if (position < sizeof(poly_book_entry))
-        {
-            cout << "Error: Opening book is too small\n";
-            exit(1);
+    void play() {
+        std::cout << "Do you want to play the first move (Enter y/n): ";
+        std::string answer;
+        if (!(std::cin >> answer)) return;
+        bool engine_to_move = answer[0] == 'n' || answer[0] == 'N';
+        std::cout << "Enter your moves in UCI Notation\n";
+
+        while (!game_over(board_)) {
+            const Move move = engine_to_move ? engine_move() : player_move();
+            if (move == Move::NO_MOVE) return;  // input closed
+            board_.makeMove(move);
+            std::cout << board_;
+            engine_to_move = !engine_to_move;
         }
-        opening_entries_count = position/sizeof(poly_book_entry);
-        // cout << "Opening book has " << opening_entries_count << " entries\n";
-
-        entries = new poly_book_entry[opening_entries_count];
-        open_file.seekg(0,open_file.beg);
-
-        open_file.read((char *)entries,opening_entries_count*sizeof(poly_book_entry));
-        // cout << "Opening book loaded successfully\n" << "It has " << opening_entries_count << " entries\n";
+        announce_result();
     }
-}
 
-uint64_t decode_key(uint64_t key)
-{
-    // copied from Chat-GPT 😅
-    return ((key >> 56)) |          // move byte 7 to byte 0
-           ((key >> 40) & 0xFF00) |        // move byte 6 to byte 1
-           ((key >> 24) & 0xFF0000) |      // move byte 5 to byte 2
-           ((key >> 8) & 0xFF000000) |     // move byte 4 to byte 3
-           ((key << 8) & 0xFF00000000) |   // move byte 3 to byte 4
-           ((key << 24) & 0xFF0000000000) |// move byte 2 to byte 5
-           ((key << 40) & 0xFF000000000000)|// move byte 1 to byte 6
-           ((key << 56)); // move byte 0 to byte 7
-}
+  private:
+    static constexpr int FIRST_THINK_MS = 15000;  // first move out of book
+    static constexpr int THINK_MS       = 8000;
 
-uint16_t bigEndianToLittleEndian16(uint16_t key) {
-    return ((key >> 8)) | ((key << 8));
-}
-
-string get_uci_from_polyglot_move(const int move)
-{
-    string uci = "";
-    uci += 'a' + ((move >> 6) & 7);
-    uci += '1' + ((move >> 9) & 7);
-    uci += 'a' + (move & 7);
-    uci += '1' + ((move >> 3) & 7);
-    switch ((move >> 12) & 7)
-    {
-    case 4:
-        uci += 'q';
-        break;
-    case 3:
-        uci += 'r';
-        break;
-    case 2:
-        uci += 'b';
-        break;
-    case 1:
-        uci += 'n';
-        break;
-    default:
-        break;
-    }
-    return uci;
-}
-
-int get_move_from_book(chess::Board &board)
-{
-    uint64_t key = board.zobrist();
-
-    int left = 0 , right = opening_entries_count-1;
-
-    int min_index = -1;
-    while (left < right)
-    {
-        int mid = (left+right)/2;
-        uint64_t book_key = decode_key(entries[mid].key);
-        if (book_key == key)
-        {
-
-            left = mid-1;
-            while (entries[mid].key == entries[left].key)
-            {
-                left--;
-            }
-            min_index = left+1;
-
-            break;
+    Move engine_move() {
+        Move move(Move::NO_MOVE);
+        if (in_book_) move = book_.pick(board_, rng_);
+        if (move == Move::NO_MOVE) {
+            const int budget = in_book_ ? FIRST_THINK_MS : THINK_MS;
+            in_book_ = false;
+            const SearchResult result = searcher_.search(board_, {MAX_DEPTH, budget}, [](const SearchResult &r) {
+                std::cout << r.depth << " " << chess::uci::moveToUci(r.best) << "\n" << std::flush;
+            });
+            std::cout << "Number of nodes visited is " << result.nodes << "\n";
+            move = result.best;
         }
-        else if (book_key < key)
-        {
-            left = mid+1;
-        }
-        else
-        {
-            right = mid-1;
-        }
+        std::cout << chess::uci::moveToUci(move) << "\n";
+        return move;
     }
-    if (entries[left].key == key)
-    {
-        min_index = left;
-    }
-    if (left!=right && entries[right].key == key)
-    {
-        min_index = right;
-    }
-    // cout << min_index << count << "\n";
-    return min_index;
-}
 
-void free_book()
-{
-    delete[] entries;
-}
-
-bool move_exists(Board &board, string &move)
-{
-    Movelist moves;
-    movegen::legalmoves(moves,board);
-    
-    return find(moves.begin(),moves.end(),uci::uciToMove(board,move)) != moves.end();
-}
-
-
-bool game_ends(const Board &board)
-{
-    return board.isGameOver().second != GameResult::NONE;
-}
-// void print_result(const Board &board, bool engine_move)
-// {
-//     auto result = board.isGameOver();
-//     if (result.second == GameResult::DRAW)
-//     {
-//         cout << "Game is a draw\n";
-//     }
-//     else if (result.second == GameResult::LOSE)
-//     {
-//         cout << "Congratulations!!! You Won\n";
-//     }
-//     else
-//     {
-//         cout << "Sorry, you lost\n";
-//     }
-//     return;
-// }
-void display(const Board &board)
-{
-    cout << board;
-}
-void play(Board &board)
-{
-    bool engine_move;
-    bool opening = true;
-    cout << "Do you want to play the first move (Enter y/n): ";
-    char choice;
-    cin >> choice;
-    engine_move = ((choice == 'n') || (choice == 'N')) ;
-    cout << "Enter your moves in UCI Notation\n";
-
-    while (!game_ends(board))
-    {
-        if (engine_move)
-        {
-            if (opening)
-            {
-                int index = get_move_from_book(board);
-                if (index == -1)
-                {
-                    opening = false;
-                    first_move = true;
-                    // cout << "Opening book exhausted\n";
-                }
-                else
-                {
-                    Move best_move = uci::uciToMove(board,get_uci_from_polyglot_move(bigEndianToLittleEndian16(entries[index].move)));
-                    board.makeMove(best_move);
-                    cout << uci::moveToUci(best_move) << "\n";
-                }
-            }
-            if (!opening)
-            {
-                
-                search_position(board);
-                string move_uci_string = uci::moveToUci(hash_table[board.zobrist()].first.first.first);
-                cout << move_uci_string << endl;
-                board.makeMove(uci::uciToMove(board,move_uci_string));
-                first_move = false;
-            
-
-            }
+    Move player_move() {
+        std::cout << "Enter your move: ";
+        std::string text;
+        while (std::cin >> text) {
+            const Move move = parse_move(board_, text);
+            if (move != Move::NO_MOVE) return move;
+            std::cout << "Invalid Move\nEnter move again: ";
         }
-        else
-        {
-            cout << "Enter your move: ";
-            string move;
-            cin >> move;
-
-            Movelist moves;
-            movegen::legalmoves(moves, board);
-            
-            while (true)
-            {
-                bool found = false;
-                auto uci_move = uci::uciToMove(board,move);
-                for (auto &it:moves)
-                {
-                    if (it == uci_move)
-                    {
-                        found = true;
-                        break;
-                    }
-                }
-                if (found)
-                {
-                    break;
-                }
-                cout << "Invalid Move\nEnter move again: ";
-                cin >> move;
-                continue;
-            }
-            board.makeMove(uci::uciToMove(board,move));
-        }
-        engine_move = !engine_move;
-        display(board);
+        return Move(Move::NO_MOVE);
     }
-    // print_result(board,engine_move);
-}
 
+    void announce_result() const {
+        if (board_.isGameOver().second == chess::GameResult::DRAW) std::cout << "Game is a draw\n";
+        else std::cout << (board_.sideToMove() == Color::WHITE ? "Black" : "White") << " wins by checkmate\n";
+    }
+
+    Board board_;
+    Searcher searcher_;
+    OpeningBook book_;
+    std::mt19937 rng_;
+    bool in_book_ = true;
+};
+
+}  // namespace strategos
 
 #ifndef ENGINE_AS_LIB
-int main()
-{
-    init();
-    string fen_str = "r1b1kb1r/ppp1pppp/2n5/q2P4/4pB2/2P1Q3/P3PPPP/R3KBNR b KQkq - 0 11";
-    chess::Board board = Board(fen_str);
-    
-    
-    init_book();
-    init_eval_masks();
-    
-
-
-    play(board);
-
-
-    free_book();
-
-    return 0;
+// Usage: engine ["<FEN>"]
+int main(int argc, char **argv) {
+    strategos::Game(argc > 1 ? argv[1] : chess::constants::STARTPOS).play();
 }
 #endif

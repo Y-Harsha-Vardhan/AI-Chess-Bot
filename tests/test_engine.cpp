@@ -1,0 +1,142 @@
+// Unit tests for the engine internals. Run with `make check`.
+
+#define ENGINE_AS_LIB
+#include "../engine/engine.cpp"
+
+using namespace strategos;
+
+static int failures = 0;
+#define CHECK(condition)                                                        \
+    do {                                                                        \
+        if (!(condition)) {                                                     \
+            std::cout << "FAIL line " << __LINE__ << ": " << #condition << "\n"; \
+            failures++;                                                         \
+        }                                                                       \
+    } while (0)
+
+static SearchResult search(const std::string &fen, int depth) {
+    Searcher searcher(16);
+    return searcher.search(Board(fen), {depth, 0});
+}
+
+static void evaluation_is_colour_blind() {
+    // Each pair is the same position with colours swapped and the board flipped.
+    const char *pairs[][2] = {
+        {"r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+         "rnbqkb1r/pppp1ppp/5n2/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 0 3"},
+        {"6k1/8/3P4/8/8/7p/8/R5K1 w - - 0 1", "r5k1/8/7P/8/8/3p4/8/6K1 b - - 0 1"},
+    };
+    for (const auto &pair : pairs) CHECK(evaluate(Board(pair[0])) == evaluate(Board(pair[1])));
+    CHECK(evaluate(Board(chess::constants::STARTPOS)) == 0);
+}
+
+static void evaluation_follows_the_phase() {
+    // With queens and rooks on, the king belongs in the corner; in a pawn ending, in the centre.
+    CHECK(evaluate(Board("r2q1rk1/8/8/8/8/8/8/R2Q1RK1 w - - 0 1")) > evaluate(Board("r2q1rk1/8/8/8/3K4/8/8/R2Q1R2 w - - 0 1")));
+    CHECK(evaluate(Board("6k1/p7/8/8/3K4/8/P7/8 w - - 0 1")) > evaluate(Board("6k1/p7/8/8/8/8/P7/6K1 w - - 0 1")));
+}
+
+static void search_handles_game_endings() {
+    const SearchResult mate = search("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", 4);
+    CHECK(chess::uci::moveToUci(mate.best) == "a1a8");
+    CHECK(mate_in(mate.score) == 1);
+    // Mate delivered by the 100th half-move still wins.
+    CHECK(mate_in(search("6k1/5ppp/8/8/8/8/8/R5K1 w - - 99 80", 3).score) == 1);
+    // Any quiet move on the 100th half-move draws.
+    CHECK(search("6k1/8/8/8/8/8/8/R5K1 w - - 99 80", 3).score == 0);
+    // Already mated, already stalemated: no move to return.
+    CHECK(search("R5k1/5ppp/8/8/8/8/8/6K1 b - - 0 1", 3).best == Move::NO_MOVE);
+    CHECK(search("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", 3).best == Move::NO_MOVE);
+}
+
+static void repetition_uses_game_history() {
+    // White is lost but can bring back an earlier position.
+    Board board("6k1/5ppp/8/8/8/8/q7/6K1 w - - 0 1");
+    for (const char *move : {"g1f1", "g8f8", "f1g1", "f8g8", "g1f1", "g8f8", "f1g1", "f8g8"})
+        board.makeMove(parse_move(board, move));
+    CHECK(game_over(board));
+}
+
+static void line_is_legal() {
+    const char *fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
+    const SearchResult r = search(fen, 5);
+    Board board(fen);
+    CHECK(!r.line.empty() && r.line.front() == r.best);
+    for (const Move &move : r.line) {
+        const Move legal = parse_move(board, chess::uci::moveToUci(move));
+        CHECK(legal == move);
+        if (legal != move) break;
+        board.makeMove(move);
+    }
+}
+
+static void search_is_repeatable_and_on_time() {
+    // En passant positions used to read past an array and vary between runs.
+    const char *fen = "rnbqkbnr/ppp2ppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3";
+    CHECK(search(fen, 5).nodes == search(fen, 5).nodes);
+
+    Searcher searcher;
+    for (const char *busy : {"r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8",
+                             "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1"}) {
+        const SearchResult r = searcher.search(Board(busy), {MAX_DEPTH, 300});
+        CHECK(r.best != Move::NO_MOVE);
+        CHECK(r.seconds < 0.35);
+    }
+}
+
+static void book_is_complete(const std::string &path) {
+    OpeningBook book;
+    CHECK(book.load(path));
+    CHECK(book.entries().size() == 121160);
+
+    // Walk the book from the start: every known position must yield a move.
+    std::vector<std::uint64_t> keys;
+    for (const auto &entry : book.entries()) keys.push_back(entry.key);
+    std::vector<Board> frontier{Board(chess::constants::STARTPOS)};
+    std::vector<std::uint64_t> seen;
+    int visited = 0, missed = 0, castles = 0;
+    for (int ply = 0; ply < 10; ply++) {
+        std::vector<Board> next;
+        for (const Board &board : frontier) {
+            for (const auto &[move, weight] : book.moves(board)) {
+                castles += move.typeOf() == Move::CASTLING;
+                Board child = board;
+                child.makeMove(move);
+                if (!std::binary_search(keys.begin(), keys.end(), child.hash())) continue;
+                const auto at = std::lower_bound(seen.begin(), seen.end(), child.hash());
+                if (at != seen.end() && *at == child.hash()) continue;
+                seen.insert(at, child.hash());
+                visited++;
+                missed += book.best(child) == Move::NO_MOVE;
+                next.push_back(child);
+            }
+        }
+        frontier = std::move(next);
+    }
+    std::cout << "book walk: " << visited << " positions, " << missed << " missed, " << castles << " castling moves\n";
+    CHECK(visited > 1000);
+    CHECK(missed == 0);
+    CHECK(castles > 0);
+
+    std::mt19937 rng(1);
+    Movelist legal;
+    const Board start(chess::constants::STARTPOS);
+    chess::movegen::legalmoves(legal, start);
+    for (int i = 0; i < 50; i++) {
+        const Move move = book.pick(start, rng);
+        CHECK(std::find(legal.begin(), legal.end(), move) != legal.end());
+    }
+    CHECK(book.best(Board("6k1/8/8/8/8/8/8/R5K1 w - - 0 1")) == Move::NO_MOVE);
+}
+
+int main(int argc, char **argv) {
+    evaluation_is_colour_blind();
+    evaluation_follows_the_phase();
+    search_handles_game_endings();
+    repetition_uses_game_history();
+    line_is_legal();
+    search_is_repeatable_and_on_time();
+    book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");
+    std::cout << (failures ? "FAILED\n" : "all engine tests passed\n");
+    return failures ? 1 : 0;
+}
