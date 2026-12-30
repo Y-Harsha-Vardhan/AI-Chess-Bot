@@ -21,6 +21,8 @@ engine:
     selection: "weighted_random"
     max_depth: 8
     normalization: "none"
+  uci_options:
+    Move Overhead: 200               # milliseconds each move loses to the network
   draw_or_resign:                    # play every game to its end
     resign_enabled: false
     offer_draw_enabled: false

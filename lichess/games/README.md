@@ -16,7 +16,8 @@ These are all the games the account had played by 30 December 2026, in two sets.
    newer version that spends more of its clock. `speed.txt` has that machine's speed.
 
 The one loss was on time: a 130-move game with no time added per move, which Strategos
-rated as slightly in its favour when its clock ran out. The draw was a repetition on move 12.
+rated as slightly in its favour when its clock ran out.
+The clock rule was changed afterwards; see `docs/DESIGN.md`. The draw was a repetition on move 12.
 
 "Our rating" is provisional. It starts at 3000 for new bots and had not settled by the end,
 so it says little about strength.
