@@ -29,13 +29,13 @@ move_overhead: 1000                  # milliseconds kept back for network delay
 quit_after_all_games_finish: true    # Ctrl-C lets a running game finish first
 
 # Only rated games against bots in the target range, one at a time, so the
-# results answer one question: how does it do against 1400-1599?
+# results answer one question: how does it do against 1800-1999?
 challenge:
   concurrency: 1
   accept_bot: true
   only_bot: true
-  min_rating: 1400
-  max_rating: 1599
+  min_rating: 1800
+  max_rating: 1999
   min_base: 600
   max_base: 600
   min_increment: 0
@@ -51,8 +51,8 @@ matchmaking:
   challenge_initial_time: [600]
   challenge_increment: [0]
   challenge_mode: "rated"
-  opponent_min_rating: 1400
-  opponent_max_rating: 1599
+  opponent_min_rating: 1800
+  opponent_max_rating: 1999
   opponent_rating_difference:        # leave empty: a number here overrides the range above
   challenge_filter: "coarse"         # do not ask again after a refusal
 

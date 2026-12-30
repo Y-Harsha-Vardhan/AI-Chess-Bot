@@ -1,9 +1,10 @@
 # Testing Strategos on Lichess
 
-The claim that Strategos beats 1500-rated Lichess bots is **not yet supported**
-by any game in this repository. This is how to test it.
+Results so far are in [`games/README.md`](games/README.md). This is how they were
+played, and how to play more.
 
-**The test:** 10 rated 10-minute games against bots rated 1400-1599 at the time.
+**The test:** 10 rated 10-minute games against bots rated 1800-1999 at the time.
+The first set, already played, was against bots rated 1400-1599.
 The number is fixed in advance and every finished game counts, so one lucky win
 cannot pass for a result.
 
@@ -56,9 +57,10 @@ first. Keep the computer awake.
    `LICHESS_TOKEN` with the bot's token.
 2. **Actions > Lichess match > Run workflow.**
 
-The results table appears on the run's page, with the games as a download. Those
-machines may be slower than yours, so keep the two sets of results apart. Do not run
-both at once with the same account.
+The results table appears on the run's page, with the games as a download. GitHub's
+machines differ in speed, so each run records its own in `speed.txt`. Choose the
+opponents' ratings when starting the run. Do not run it while the same account is
+playing from your computer.
 
 ## Record
 
@@ -75,7 +77,7 @@ link to the game. Commit it together with the PGN files.
 
 - Keep every finished rated game, losses included.
 - Quote ratings from the PGN headers, not from memory.
-- State the score over all games ("7 of 10 against 1400-1599 bots"), not only the
+- State the score over all games ("7 of 10 against 1800-1999 bots"), not only the
   best win. If the result is worse than the claim, change the claim.
 
 ## Known limits

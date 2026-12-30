@@ -54,9 +54,18 @@ def main():
     if ratings:
         summary += f". Opponents averaged {sum(ratings) / len(ratings):.0f}."
 
+    # The same score by opponent strength, so easy games cannot hide hard ones.
+    bands = {}
+    for r in rows:
+        if r["rating"].isdigit():
+            bands.setdefault(int(r["rating"]) // 200 * 200, []).append(r["points"])
+    table = ["| Opponents rated | Games | Won | Drawn | Lost | Score |", "|---|---:|---:|---:|---:|---:|"]
+    table += [f"| {low}-{low + 199} | {len(p)} | {p.count(1.0)} | {p.count(0.5)} | {p.count(0.0)} | {sum(p) / len(p):.0%} |"
+              for low, p in sorted(bands.items())]
+
     word = {1.0: "won", 0.5: "drew", 0.0: "lost"}
     notes = GAMES / "NOTES.md"  # anything a reader should know about how the games came about
-    lines = ["# Strategos on Lichess", "", summary, "", *([notes.read_text(encoding="utf-8").strip(), ""] if notes.exists() else []),
+    lines = ["# Strategos on Lichess", "", summary, "", *table, "", *([notes.read_text(encoding="utf-8").strip(), ""] if notes.exists() else []),
              "| Date (UTC) | Opponent | Their rating | Our rating | Played | Clock | Result | Ending | Game |",
              "|---|---|---:|---:|---|---|---|---|---|"]
     lines += [f"| {r['when']} | {r['opponent']} | {r['rating']} | {r['own']} | {r['colour']} | {r['clock']} "
