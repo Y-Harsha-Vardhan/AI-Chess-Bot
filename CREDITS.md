@@ -7,5 +7,6 @@
   the first version of Strategos took its pawn and open-file values and its book
   loader design from this tutorial engine. The values are gone and the loader has
   been rewritten.
-- **`engine/Titans.bin`**: Polyglot opening book. Its author and licence are not
-  known yet.
+- **`engine/Titans.bin`**: Polyglot opening book. A book of this name is attributed
+  to Flavio Martin and was distributed with the Deep Saros engine. No licence was
+  found; it will be removed if the author asks.

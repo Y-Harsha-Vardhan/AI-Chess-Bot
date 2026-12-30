@@ -26,6 +26,11 @@ engine/                 C++ source
   chess.hpp             Disservin chess-library v0.6.51 (single header)
   Titans.bin            Polyglot opening book, 121,160 entries
 
+web/                    Playable page: the engine as WebAssembly
+  strategos_web.cpp     functions the page calls
+  worker.js             runs the engine off the main thread
+  index.html, app.js, style.css
+
 tests/                  Tests
   test_engine.cpp       unit tests for evaluation, search and book
   selfplay.py           match between two UCI engines
@@ -128,6 +133,20 @@ and the resulting board.
 
 To start from another position, pass it as a FEN:
 `./engine/engine "<FEN>"`.
+
+## Play in the browser
+
+The engine compiles to WebAssembly and runs entirely in the visitor's browser.
+Building needs [Emscripten](https://emscripten.org):
+
+```bash
+make web                              # builds the whole page into web/dist
+python3 -m http.server -d web/dist    # then open http://localhost:8000
+make test-web                         # engine build, checked against native
+make test-page                        # plays full games in headless Chrome
+```
+
+`web/dist` is a static folder and can be copied to any host.
 
 ## Play on Lichess
 

@@ -57,6 +57,15 @@ castling (stored as king takes rook) and means an illegal move can never be
 played. The command-line game picks randomly in proportion to each move's
 weight, so games vary.
 
+## In the browser
+
+`web/strategos_web.cpp` includes the same `engine.cpp`, so there is one engine, not
+two. It runs in a Web Worker because a search blocks its thread; that also means a
+search can only be stopped by ending the worker, which is what Undo and New game
+do. The page holds no chess rules: it keeps the list of moves and asks the engine
+which moves are legal. Tests check that the WebAssembly build picks the same moves
+and counts the same nodes as the native one.
+
 ## What self-play decided
 
 A change to the engine's strength stays only if it wins games. `tests/selfplay.py`

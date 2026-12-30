@@ -20,6 +20,7 @@ EM_JS(void, report_depth, (const char *json), {
 namespace {
 
 Board board(chess::constants::STARTPOS);
+std::vector<std::string> history;  // the game so far, in standard notation
 Searcher searcher;
 OpeningBook book;
 std::mt19937 rng(std::random_device{}());
@@ -39,6 +40,23 @@ std::string move_list(const Moves &moves) {
     return out + "]";
 }
 
+std::string text_list(const std::vector<std::string> &items) {
+    std::string out = "[";
+    for (const std::string &item : items) out += (out.size() > 1 ? "," : "") + quoted(item);
+    return out + "]";
+}
+
+// Moves in standard notation, such as Nf3, played on from the current board.
+std::vector<std::string> to_san(const std::vector<Move> &line) {
+    std::vector<std::string> out;
+    Board copy = board;
+    for (const Move &move : line) {
+        out.push_back(chess::uci::moveToSan(copy, move));
+        copy.makeMove(move);
+    }
+    return out;
+}
+
 // Scores are given from White's side, which is what an evaluation bar shows.
 std::string to_json(const SearchResult &r) {
     const int sign = board.sideToMove() == Color::WHITE ? 1 : -1;
@@ -46,7 +64,7 @@ std::string to_json(const SearchResult &r) {
     out << "{\"best\":" << quoted(r.best == Move::NO_MOVE ? "" : chess::uci::moveToUci(r.best))
         << ",\"depth\":" << r.depth << ",\"score\":" << sign * r.score << ",\"mate\":" << sign * mate_in(r.score)
         << ",\"nodes\":" << r.nodes << ",\"ms\":" << static_cast<int>(r.seconds * 1000)
-        << ",\"line\":" << move_list(r.line) << "}";
+        << ",\"line\":" << text_list(to_san(r.line)) << "}";
     return out.str();
 }
 
@@ -71,18 +89,21 @@ extern "C" {
 // illegal.
 EMSCRIPTEN_KEEPALIVE int set_position(const char *fen, const char *moves) {
     Board next(*fen ? fen : chess::constants::STARTPOS);
+    std::vector<std::string> played;
     std::istringstream words(moves);
     std::string word;
     while (words >> word) {
         const Move move = parse_move(next, word);
         if (move == Move::NO_MOVE) return 0;
+        played.push_back(chess::uci::moveToSan(next, move));
         next.makeMove(move);
     }
     board = next;
+    history = std::move(played);
     return 1;
 }
 
-// {fen, turn: "w"|"b", check, legal: [uci...], result: "" | reason}
+// {fen, turn: "w"|"b", check, legal: [uci...], history: [san...], result: "" | reason}
 EMSCRIPTEN_KEEPALIVE const char *status() {
     Movelist legal;
     chess::movegen::legalmoves(legal, board);
@@ -90,6 +111,7 @@ EMSCRIPTEN_KEEPALIVE const char *status() {
     return reply("{\"fen\":" + quoted(board.getFen()) +
                  ",\"turn\":" + (board.sideToMove() == Color::WHITE ? "\"w\"" : "\"b\"") +
                  ",\"check\":" + (board.inCheck() ? "true" : "false") + ",\"legal\":" + move_list(legal) +
+                 ",\"history\":" + text_list(history) +
                  ",\"result\":" + quoted(result == chess::GameResult::NONE ? "" : result_name(reason)) + "}");
 }
 

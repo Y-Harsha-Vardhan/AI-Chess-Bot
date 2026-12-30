@@ -42,6 +42,7 @@ createStrategos().then((engine) => {
   const promotions = play("7k/P7/8/8/8/8/8/K7 w - - 0 1").legal.filter((m) => m.startsWith("a7a8"));
   assert.deepStrictEqual(promotions.sort(), ["a7a8b", "a7a8n", "a7a8q", "a7a8r"]);
   assert.strictEqual(play("", "f2f3 e7e5 g2g4 d8h4").result, "checkmate");
+  assert.deepStrictEqual(status().history, ["f3", "e5", "g4", "Qh4#"]);
   assert.strictEqual(play("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1").result, "stalemate");
   assert.strictEqual(play("", "g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1 f6g8").result, "threefold repetition");
   const before = play("", "e2e4").fen;
