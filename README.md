@@ -142,7 +142,7 @@ The engine compiles to WebAssembly and runs entirely in the visitor's browser.
 Phones get an app-like layout. The page can be added to the home screen, works
 offline after the first visit, and keeps an unfinished game.
 
-Building needs [Emscripten](https://emscripten.org):
+Building needs [Emscripten](https://emscripten.org) (last built with 7.0.5):
 
 ```bash
 make web                              # builds the whole page into web/dist

@@ -11,13 +11,8 @@ cannot pass for a result.
 ## Set up once
 
 1. Build the engine: `make`.
-2. Install lichess-bot:
-
-   ```bash
-   git clone https://github.com/lichess-bot-devs/lichess-bot.git ~/lichess-bot
-   cd ~/lichess-bot
-   python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
-   ```
+2. Download lichess-bot: `make lichess-bot`. It goes into `lichess/lichess-bot`, which
+   git ignores, so it can be deleted afterwards and downloaded again when needed.
 
 3. Sign up at https://lichess.org/signup with a **new** username that has never
    played a game. Becoming a bot account is permanent.
@@ -29,7 +24,7 @@ cannot pass for a result.
 
 ## Play
 
-From `~/lichess-bot`:
+From `lichess/lichess-bot`:
 
 ```bash
 # First run only: -u turns the account into a bot account, permanently.
@@ -42,7 +37,7 @@ From `~/lichess-bot`:
 That plays until stopped. To play a fixed number of games and then stop:
 
 ```bash
-~/lichess-bot/venv/bin/python lichess/play.py BOT_USERNAME --games 10
+lichess/lichess-bot/venv/bin/python lichess/play.py BOT_USERNAME --games 10
 ```
 
 It finds and challenges opponents by itself, one game at a time. Many bots decline,

@@ -10,7 +10,7 @@ BINS := $(ENGINE_DIR)/engine $(ENGINE_DIR)/engine_uci $(ENGINE_DIR)/book_probe
 BASELINE ?= cf38ca2
 GAMES    ?= 60
 
-.PHONY: all clean test check sanitize bench selfplay book web test-web test-page
+.PHONY: all clean test check sanitize bench selfplay book web test-web test-page lichess-bot
 
 all: $(BINS)
 
@@ -69,3 +69,15 @@ test-web: web $(ENGINE_DIR)/engine_uci
 
 test-page: web $(ENGINE_DIR)/engine_uci
 	node tests/test_page.js
+
+# Downloads lichess-bot into a folder git ignores; delete the folder when done.
+# The version is the one the GitHub match workflow uses.
+lichess-bot: lichess/lichess-bot/venv/ready
+
+lichess/lichess-bot/venv/ready:
+	rm -rf lichess/lichess-bot
+	git clone --quiet https://github.com/lichess-bot-devs/lichess-bot.git lichess/lichess-bot
+	git -C lichess/lichess-bot checkout --quiet $$(sed -n 's/^ *LICHESS_BOT_COMMIT: *//p' .github/workflows/lichess-match.yml)
+	python3 -m venv lichess/lichess-bot/venv
+	lichess/lichess-bot/venv/bin/pip install --quiet -r lichess/lichess-bot/requirements.txt
+	touch $@

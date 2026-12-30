@@ -1,7 +1,7 @@
 """
 Play a fixed number of rated games with lichess-bot, then stop.
 
-    ~/lichess-bot/venv/bin/python lichess/play.py BOT_USERNAME --games 10
+    lichess/lichess-bot/venv/bin/python lichess/play.py BOT_USERNAME --games 10
 
 Counts games as they are saved to lichess/games. After the last one, or when
 --minutes run out, lichess-bot is asked to stop; it finishes a running game first.
@@ -26,7 +26,7 @@ def main():
     parser.add_argument("--games", type=int, default=10)
     parser.add_argument("--minutes", type=float, help="start no new games after this long")
     parser.add_argument("--config", type=Path, default=HERE / "config.yml")
-    parser.add_argument("--lichess-bot", type=Path, default=Path.home() / "lichess-bot")
+    parser.add_argument("--lichess-bot", type=Path, default=HERE / "lichess-bot")
     args = parser.parse_args()
 
     before = len(read_games(args.bot)[0])
