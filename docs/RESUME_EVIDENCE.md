@@ -8,11 +8,13 @@ and reproducible test results.
 
 | File | Purpose | Lines |
 |---|---|---|
-| `engine/engine.cpp` | Search, evaluation, opening-book wiring, interactive play | 994 |
+| `engine/engine.cpp` | Evaluation, hash table, search, opening book, interactive play | ~550 |
 | `engine/chess.hpp` | Disservin chess-library v0.6.51 — magic-bitboard movegen, FEN, Zobrist, UCI helpers | 4,426 |
-| `engine/engine_uci.cpp` | Minimal UCI wrapper for puzzle testing and Lichess bridging | ~80 |
-| `engine/book_probe.cpp` | Standalone Polyglot book sanity check | ~55 |
+| `engine/engine_uci.cpp` | Minimal UCI wrapper for puzzle testing, benchmarking and Lichess bridging | ~140 |
+| `engine/book_probe.cpp` | Standalone Polyglot book sanity check | ~40 |
 | `engine/Titans.bin` | Polyglot opening book (121,160 entries) | 1.8 MB binary |
+| `tests/test_engine.cpp` | Unit tests for evaluation, search and book | — |
+| `tests/selfplay.py` | Match between two UCI engines | — |
 | `tests/puzzles.txt` | 63 verified mate-in-1/-2 puzzles | — |
 | `tests/test_puzzles.py` | Driver: validates puzzles, runs engine, scores | — |
 | `tests/puzzle_results.txt` | Latest test output | — |
@@ -22,89 +24,61 @@ and reproducible test results.
 Build:
 ```bash
 make            # builds engine, engine_uci, book_probe
+make check      # runs the unit tests
 make test       # runs the puzzle suite
+make selfplay   # plays the pre-redesign engine
 make book       # prints the opening-book probe output
 ```
 
 ---
 
-## Evaluation function — every term
+Code is cited by name rather than line number, so this page stays correct as the
+file changes. `docs/DESIGN.md` explains how each part works.
 
-From `engine/engine.cpp::basic_evaluation` (lines 432–587):
+## Evaluation function: every term
 
-1. **Insufficient-material short-circuit** (line 434): `board.isInsufficientMaterial() → 0`.
-2. **Material balance** (line 493) using `piece_value`:
-   - Pawn = 100, Knight = 300, Bishop = 320, Rook = 500, Queen = 900.
-3. **Piece-square tables** (line 493, `mp[piece][row][col]`) — separate
-   mirrored white/black tables for pawn, knight, bishop, rook, queen.
-4. **Phase-dependent king safety** (lines 465–489):
-   - Four king PSQTs: `white_king_mid_game_table`, `white_king_end_game_table`,
-     `black_king_mid_game_table`, `black_king_end_game_table`.
-   - Phase chosen by `endgame()` (lines 305–322), a material-based heuristic:
-     side considered in endgame when enemy queen is gone, or queen + at most
-     one minor piece, or no queen + at most three minors.
-5. **Side-to-move sign flip** (`evaluate`, lines 589–593): returns
-   `+basic_evaluation` for White to move, `−basic_evaluation` for Black.
+From `evaluate` and `evaluate_side` in `engine/engine.cpp`:
 
-**Defined but not active** (commented out in the source): isolated-pawn
-penalty, white/black passed-pawn bonus arrays, rook open/semi-open file
-bonus, queen open/semi-open file bonus, and a more nuanced `dead_draw`
-detector. The masks needed (`file_mask`, `white_passers`, `black_passers`,
-`isolated_pawns`) **are** initialized in `init_eval_masks()` — the feature
-is wired in everywhere except the evaluation call. The honest resume
-description does not mention these terms.
+1. **Insufficient material** scores 0.
+2. **Material** (`PIECE_VALUE`): pawn 100, knight 300, bishop 320, rook 500, queen 900.
+3. **Square profiles** (`MIDDLEGAME`, `ENDGAME`): piece-square values generated
+   from per-rank, per-file and centre bonuses, for all six pieces.
+4. **King placement by phase:** the king's profile rewards a castled king in the
+   middlegame and a central king in the endgame.
+5. **Tapering:** 3 and 4 are blended by remaining material (`PHASE_WEIGHT`).
 
 ---
 
 ## Search
 
-`alpha_beta` (engine.cpp:596) — negamax with α-β cutoffs. Active features:
+`Searcher` in `engine/engine.cpp`: negamax with alpha-beta cutoffs.
 
-- **Iterative deepening** (`search_position`, lines 714–737): depth 1 →
-  `MAX_DEPTH=32`, breaks when wall-clock exceeds 15 s on the first
-  out-of-book move and 8 s thereafter.
-- **Transposition table** keyed by `board.zobrist()` (lines 620–644, 698–711);
-  entries store best move, score, depth, and Exact/Lower/Upper bound flag.
-- **Move ordering** (lines 650–676):
-  - TT move first (+10000)
-  - Captures sorted by MVV − LVA using `piece_value_index[]`
-  - Killer slot 0 (−2000), killer slot 1 (−3000)
-  - Quiet non-killers (−10000)
-- **Killer-move table** `Move killers[2][MAX_DEPTH]` updated on β-cutoffs
-  for non-capture moves (lines 695–697).
-- **Mate-distance scoring**: `-INFINITE + MAX_DEPTH - depth` so shorter
-  mates are preferred.
-- **Draw detection inside search**: 50-move (`isHalfMoveDraw`) and
-  three-fold equivalent (`isRepetition(2)`) collapse to 0 (line 603).
+- **Iterative deepening** up to `MAX_DEPTH = 32`, with the clock checked inside the
+  search. An unfinished depth is discarded.
+- **Transposition table** (`HashTable`): 16 MB, exact/lower/upper bounds.
+- **Move ordering** (`score_moves`): hash move, MVV-LVA captures, two killer moves
+  per ply, then the rest.
+- **Mate-distance scoring**, adjusted when stored in the table.
+- **Draw detection**: repetition, 50-move rule, insufficient material.
 
 Not implemented: quiescence search, null-move pruning, late-move reductions,
-aspiration windows, futility pruning. The engine evaluates statically at
-depth 0, which makes it vulnerable to horizon-effect blunders in tactical
-play with hanging pieces — this is the honest weakness.
+aspiration windows, futility pruning.
 
-Performance measured on the hardcoded test FEN:
-`r1b1kb1r/ppp1pppp/2n5/q2P4/4pB2/2P1Q3/P3PPPP/R3KBNR b KQkq - 0 11`
-with `g++ -O2`:
-- 2,098,154 nodes searched in ~8 s ⇒ ~262 KN/s
-- Iterative depth 8 reached within the time budget
-- Best move stable across depths 1–8: `a5d5`
+### Strength against the previous version
+
+`python3 tests/selfplay.py NEW OLD --games 200 --movetime 50 --seed 7`:
+175 wins, 17 draws, 8 losses (91.8%, about +418 Elo, 95% range +355 to +511).
+This compares two versions of Strategos. It is not a Lichess or FIDE rating.
 
 ---
 
 ## Opening book
 
-Polyglot reader implemented end-to-end:
-- Loader (`init_book`, lines 741–767) reads `Titans.bin` (1.8 MB,
-  **121,160 entries** confirmed at runtime).
-- Lookup (`get_move_from_book`, lines 813–855) binary-searches the file by
-  Zobrist key.
-- Endianness handled by `decode_key` and `bigEndianToLittleEndian16`
-  (lines 769–784).
-- Move encoding/decoding including queen/rook/bishop/knight promotion
-  codes (`get_polyglot_move_from_uci`, `get_uci_from_polyglot_move`,
-  lines 270–291 and 786–811).
-- Wired into game loop in `play()` at lines 910–925; falls back to
-  alpha-beta when the position leaves the book.
+`OpeningBook` in `engine/engine.cpp` reads `Titans.bin` (1.8 MB, **121,160
+entries**), decodes the big-endian records, finds positions by binary search on
+the Zobrist key, and matches book moves against the legal moves, including
+castling and promotion. `make check` walks 11,381 book positions from the start
+and finds a move in every one.
 
 **Sanity check** (`engine/book_probe.cpp`):
 
@@ -178,25 +152,22 @@ The following wordings are directly supported by what is in this repo
 right now:
 
 1. **"Built a C++ chess engine on top of a magic-bitboard move generator
-   (Disservin chess-library v0.6.51), with a hand-tuned evaluation
-   combining material values, piece-square tables, and phase-dependent
-   king-safety tables for midgame and endgame."**
-   Supported by `engine/engine.cpp` lines 23–66 (king tables), 115–239
-   (PSQT + piece values), 305–322 (endgame phase trigger), 432–587
-   (evaluation), plus `engine/chess.hpp` lines 636–780 (magic bitboards).
+   (Disservin chess-library), with a hand-written evaluation covering
+   material, piece placement and king placement, blended between middlegame and
+   endgame."**
+   Supported by the evaluation section of `engine/engine.cpp`.
 
 2. **"Designed an alpha-beta negamax search with iterative deepening,
    Zobrist-keyed transposition table, MVV-LVA capture ordering, and
    killer-move heuristic; solves 26 published mate-in-2 puzzles at 100 %
    accuracy with 2.5 s per move."**
-   Supported by `engine/engine.cpp:596–737`, `tests/puzzles.txt`
-   (SC.01–26), `tests/test_puzzles.py`, `tests/puzzle_results.txt`.
+   Supported by `Searcher`, `tests/puzzles.txt` (SC.01–26),
+   `tests/test_puzzles.py`, `tests/puzzle_results.txt`.
 
 3. **"Integrated a Polyglot opening book (121,160 entries) with binary-
-   search lookup and big-endian Zobrist decoding, falling back to search
-   when the book is exhausted."**
-   Supported by `engine.cpp:71–76, 270–291, 741–855, 910–925` and the
-   `book_probe.cpp` output above.
+   search lookup and big-endian decoding, falling back to search when the
+   book is exhausted."**
+   Supported by `OpeningBook`, `make check` and the `book_probe` output above.
 
 ---
 
