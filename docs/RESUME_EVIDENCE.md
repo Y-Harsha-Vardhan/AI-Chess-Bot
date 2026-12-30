@@ -172,19 +172,16 @@ right now:
 
 ---
 
-## Still Requires Manual Verification
+## Lichess result
 
-The Lichess result is **not** evidenced by anything in this repository.
-Use `lichess/HOW_TO_VERIFY_LICHESS.md` to:
+On 30 December 2026, Strategos (`novastorm37`) won 5 of 5 rated 10-minute games against
+Lichess bots rated 1404 to 1596, all by checkmate and all with Black. The games, ratings
+and links are in [`lichess/games/README.md`](../lichess/games/README.md).
 
-1. Build `engine/engine_uci` (`make`).
-2. Install lichess-bot and configure with `lichess/config.example.yml`.
-3. Challenge a bot whose current rating is in the 1400–1599 band.
-4. Save the PGN to `lichess/games/` and record `[WhiteElo]`/`[BlackElo]`
-   plus the game URL.
-5. Commit the PGN.
+**Supported wording:** "won 5 of 5 rated games against Lichess bots rated 1400-1599".
 
-Until that PGN is committed, **do not** keep the "defeated a 1500-rated
-Lichess bot" wording on the resume. After it is committed, the supporting
-artifact is the PGN file and the Lichess URL inside it — those are what
-to point an interviewer at.
+**Not supported:**
+
+- Any rating for Strategos itself. The account's 3000 is a provisional starting value.
+- Strength against humans, or against stronger bots. Neither has been tested.
+- The same strength in the browser, where it has less time per move.

@@ -55,7 +55,8 @@ def main():
         summary += f". Opponents averaged {sum(ratings) / len(ratings):.0f}."
 
     word = {1.0: "won", 0.5: "drew", 0.0: "lost"}
-    lines = ["# Strategos on Lichess", "", summary, "",
+    notes = GAMES / "NOTES.md"  # anything a reader should know about how the games came about
+    lines = ["# Strategos on Lichess", "", summary, "", *([notes.read_text(encoding="utf-8").strip(), ""] if notes.exists() else []),
              "| Date (UTC) | Opponent | Their rating | Our rating | Played | Clock | Result | Ending | Game |",
              "|---|---|---:|---:|---|---|---|---|---|"]
     lines += [f"| {r['when']} | {r['opponent']} | {r['rating']} | {r['own']} | {r['colour']} | {r['clock']} "

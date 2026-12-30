@@ -152,6 +152,9 @@ make test-page                        # plays full games in headless Chrome
 
 ## Play on Lichess
 
+Strategos has won 5 of 5 rated games against bots rated 1400-1599:
+[results and games](lichess/games/README.md).
+
 `engine/engine_uci` speaks enough of the UCI protocol to be driven by
 [lichess-bot](https://github.com/lichess-bot-devs/lichess-bot). The
 wrapper accepts `position fen ... [moves ...]`, `position startpos
