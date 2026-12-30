@@ -57,6 +57,16 @@ static void repetition_uses_game_history() {
     CHECK(game_over(board));
 }
 
+static void search_sees_recaptures() {
+    // One ply deep, the pawn on d7 looks free, but the rook takes the queen back.
+    const SearchResult guarded = search("3r2k1/3p4/8/8/8/8/3Q4/6K1 w - - 0 1", 1);
+    CHECK(chess::uci::moveToUci(guarded.best) != "d2d7");
+    // Without the rook it really is free.
+    CHECK(chess::uci::moveToUci(search("6k1/3p4/8/8/8/8/3Q4/6K1 w - - 0 1", 1).best) == "d2d7");
+    // A side in check may not stand still: 1.Qxf7 is mate, found at depth 1.
+    CHECK(mate_in(search("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", 1).score) == 1);
+}
+
 static void line_is_legal() {
     const char *fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
     const SearchResult r = search(fen, 5);
@@ -134,6 +144,7 @@ int main(int argc, char **argv) {
     evaluation_follows_the_phase();
     search_handles_game_endings();
     repetition_uses_game_history();
+    search_sees_recaptures();
     line_is_legal();
     search_is_repeatable_and_on_time();
     book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");

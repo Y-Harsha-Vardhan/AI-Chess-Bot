@@ -27,6 +27,10 @@ drift apart. A unit test checks this on mirrored positions.
 - **Time limit:** the clock is read every 1,024 positions. When time runs out the
   unfinished depth is thrown away and the last finished depth's move is played.
   Depth 1 always finishes, so there is always a move.
+- **Quiescence search:** at depth 0 the search keeps playing captures until the
+  position is quiet, so a piece is not counted as won when it can be taken
+  straight back. The side to move may decline every capture, unless it is in
+  check; then all its moves are searched.
 - **Hash table:** 2^20 slots of 16 bytes, 16 MB in total, fixed. An entry is kept
   only if it is a deeper result for the same position from the current search.
 - **Move ordering:** hash move, captures (most valuable victim, then least
@@ -56,20 +60,26 @@ plays each opening twice with colours swapped. As a control, the engine scored
 | Match | Games | Score | Elo (95% range) |
 |---|---:|---:|---|
 | Redesign against the old engine | 200 | 91.8% | +418 (+355 to +511) |
+| Quiescence search, against the redesign without it | 200 | 92.2% | +430 (+361 to +537) |
+| Skipping captures too small to matter, against searching them all | 200 | 46.0% | −28 (−71 to +15) |
+| Current engine against the old engine | 200 | 98.8% | +759 (+634 to +1200) |
 | Pawn and file terms together, against none | 200 | 42.2% | −54 (−102 to −8) |
 | Passed pawns only (halved values), against none | 300 | 46.0% | −28 (−65 to +9) |
 | Isolated pawns only, against none | 300 | 45.7% | −30 (−67 to +6) |
 | Open files only, against none | 300 | 45.8% | −29 (−67 to +8) |
 
 So passed-pawn, isolated-pawn and open-file terms were written, tested and
-removed. They may be worth retrying with quiescence search and tuned values.
+removed. Those tests predate quiescence search, so the terms may be worth
+retrying. Skipping small captures was removed for the same reason: it did not win.
 
-The first match and the combined test ran at 50 ms per move, the rest at 30 ms.
+Near 100% the Elo figure is very uncertain; read it as "far stronger".
+
+The three single-term tests ran at 30 ms per move, the other matches at 50 ms.
 
 ## Known limits
 
-- **No quiescence search.** The search stops at depth 0 even in the middle of an
-  exchange, so it can misjudge captures. This is the next improvement.
+- Quiescence search looks only at captures, so quiet threats just past the search
+  depth are still missed.
 - No null-move pruning, late-move reductions or aspiration windows.
 - The profile numbers were chosen by hand, not tuned on data.
 - A search cannot be interrupted: UCI `stop` is ignored until it finishes.

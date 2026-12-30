@@ -130,6 +130,7 @@ inline int evaluate(const Board &board) {
 // ---------------------------------------------------------------------------
 
 constexpr int MAX_DEPTH = 32;
+constexpr int MAX_PLY   = 96;              // depth plus the longest capture sequence
 constexpr int INFINITE  = 31000;
 constexpr int MATE      = 30000;           // being mated right now scores -MATE
 constexpr int MATE_ZONE = MATE - 1000;     // anything beyond this is a forced mate
@@ -296,19 +297,16 @@ class Searcher {
     }
 
     int negamax(Board &board, int alpha, int beta, int depth, int ply) {
-        nodes_++;
         line_length_[ply] = 0;
-        if (out_of_time()) return 0;
         if (ply > 0 && board.isRepetition(1)) return 0;
-
-        // At the horizon, only a side in check still needs the mate test below.
-        if (depth == 0 && !board.isHalfMoveDraw() && !board.inCheck()) return evaluate(board);
+        if (depth == 0 && !board.isHalfMoveDraw()) return quiesce(board, alpha, beta, ply);
+        nodes_++;
+        if (out_of_time()) return 0;
 
         Movelist moves;
         chess::movegen::legalmoves(moves, board);
         if (moves.empty()) return board.inCheck() ? -MATE + ply : 0;
         if (ply > 0 && board.isHalfMoveDraw()) return 0;
-        if (depth == 0) return evaluate(board);
 
         const std::uint64_t key = board.hash();
         const int original_alpha = alpha;
@@ -359,8 +357,45 @@ class Searcher {
         return best_score;
     }
 
+    // At the horizon, play out captures until the position is quiet, so a piece
+    // is never counted as won when it can be taken straight back. The side to
+    // move may also decline every capture, unless it is in check: then it has
+    // to answer, and all its moves are searched.
+    int quiesce(Board &board, int alpha, int beta, int ply) {
+        nodes_++;
+        if (out_of_time()) return 0;
+        if (ply >= MAX_PLY) return evaluate(board);
+
+        const bool in_check = board.inCheck();
+        int best_score = -INFINITE;
+        Movelist moves;
+        if (in_check) {
+            chess::movegen::legalmoves(moves, board);
+            if (moves.empty()) return -MATE + ply;
+        } else {
+            best_score = evaluate(board);
+            if (best_score >= beta) return best_score;
+            alpha = std::max(alpha, best_score);
+            chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
+        }
+
+        score_moves(board, moves, 0, ply);
+        for (int i = 0; i < moves.size(); i++) {
+            const Move move = take_best(moves, i);
+            board.makeMove(move);
+            const int score = -quiesce(board, -beta, -alpha, ply + 1);
+            board.unmakeMove(move);
+            if (stopped_) return 0;
+
+            best_score = std::max(best_score, score);
+            alpha = std::max(alpha, score);
+            if (alpha >= beta) break;
+        }
+        return best_score;
+    }
+
     HashTable hash_;
-    std::array<std::array<Move, 2>, MAX_DEPTH + 1> killers_{};
+    std::array<std::array<Move, 2>, MAX_PLY + 1> killers_{};
     std::array<std::array<Move, MAX_DEPTH + 2>, MAX_DEPTH + 2> line_{};
     std::array<int, MAX_DEPTH + 2> line_length_{};
     Clock::time_point start_;

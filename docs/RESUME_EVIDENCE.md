@@ -8,7 +8,7 @@ and reproducible test results.
 
 | File | Purpose | Lines |
 |---|---|---|
-| `engine/engine.cpp` | Evaluation, hash table, search, opening book, interactive play | ~550 |
+| `engine/engine.cpp` | Evaluation, hash table, search, opening book, interactive play | ~590 |
 | `engine/chess.hpp` | Disservin chess-library v0.6.51 — magic-bitboard movegen, FEN, Zobrist, UCI helpers | 4,426 |
 | `engine/engine_uci.cpp` | Minimal UCI wrapper for puzzle testing, benchmarking and Lichess bridging | ~140 |
 | `engine/book_probe.cpp` | Standalone Polyglot book sanity check | ~40 |
@@ -55,19 +55,21 @@ From `evaluate` and `evaluate_side` in `engine/engine.cpp`:
 
 - **Iterative deepening** up to `MAX_DEPTH = 32`, with the clock checked inside the
   search. An unfinished depth is discarded.
+- **Quiescence search** (`quiesce`): captures, and all replies to check, are played
+  out beyond the depth limit.
 - **Transposition table** (`HashTable`): 16 MB, exact/lower/upper bounds.
 - **Move ordering** (`score_moves`): hash move, MVV-LVA captures, two killer moves
   per ply, then the rest.
 - **Mate-distance scoring**, adjusted when stored in the table.
 - **Draw detection**: repetition, 50-move rule, insufficient material.
 
-Not implemented: quiescence search, null-move pruning, late-move reductions,
+Not implemented: null-move pruning, late-move reductions,
 aspiration windows, futility pruning.
 
 ### Strength against the previous version
 
 `python3 tests/selfplay.py NEW OLD --games 200 --movetime 50 --seed 7`:
-175 wins, 17 draws, 8 losses (91.8%, about +418 Elo, 95% range +355 to +511).
+196 wins, 3 draws, 1 loss (98.8%, at least +600 Elo). OLD is commit `cf38ca2`.
 This compares two versions of Strategos. It is not a Lichess or FIDE rating.
 
 ---
@@ -140,9 +142,8 @@ Full per-puzzle log: `tests/puzzle_results.txt`.
   the suite hit the "≥50 puzzles" target the resume claim implies, but
   they are not by themselves strong evidence of evaluation quality.
 - 100% on this suite **does not generalize to arbitrary tactics**: the
-  engine has no quiescence search, so puzzles requiring a deeper capture
-  sequence to find the right move would not be reliably solved. The suite
-  was deliberately bounded at mate-in-2.
+  suite was deliberately bounded at mate-in-2 and does not test longer
+  combinations.
 
 ---
 

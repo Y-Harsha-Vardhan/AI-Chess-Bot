@@ -49,7 +49,8 @@ archive/                Coursework (Week1-Week3) kept for history
 
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
 
-- **Search:** negamax alpha-beta, iterative deepening, transposition table with
+- **Search:** negamax alpha-beta, iterative deepening, quiescence search over
+  captures, transposition table with
   exact/lower/upper bounds, ordering by hash move, MVV-LVA captures and killer
   moves. Thinks for 15 s on the first out-of-book move and 8 s thereafter; in
   UCI mode the budget comes from the clock.
@@ -65,7 +66,7 @@ Against the version before the redesign (commit `cf38ca2`), over 200 games at
 50 ms per move from paired random book openings:
 
 ```
-wins 175  draws 17  losses 8     score 91.8%, about +418 Elo (95%: +355 to +511)
+wins 196  draws 3  losses 1     score 98.8%, at least +600 Elo
 ```
 
 The old engine averaged 170 ms per move because it overran its limit, so it had
@@ -143,8 +144,6 @@ A ready-to-edit lichess-bot config lives in
 
 ## Honest gaps
 
-- **No quiescence search.** Leaf positions are evaluated statically, so
-  the engine can misjudge a position in the middle of an exchange.
 - **No null-move pruning, late-move reductions, or aspiration windows.**
 - In UCI mode the engine does not consult the Polyglot book itself;
   lichess-bot is configured to supply book moves directly from
