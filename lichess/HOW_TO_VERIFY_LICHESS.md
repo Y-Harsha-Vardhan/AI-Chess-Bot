@@ -38,9 +38,27 @@ From `~/lichess-bot`:
 ./venv/bin/python lichess-bot.py --config "/path/to/AI-Chess-Bot/lichess/config.yml"
 ```
 
+That plays until stopped. To play a fixed number of games and then stop:
+
+```bash
+~/lichess-bot/venv/bin/python lichess/play.py BOT_USERNAME --games 10
+```
+
 It finds and challenges opponents by itself, one game at a time. Many bots decline,
-so the first game can take a few minutes to start. Stop it with Ctrl-C **between**
-games: stopping during a game loses it on time. Keep the computer awake.
+so the first game can take a few minutes to start. Ctrl-C lets a running game finish
+first. Keep the computer awake.
+
+### From GitHub instead
+
+`.github/workflows/lichess-match.yml` runs the same test on GitHub's machines:
+
+1. Repository **Settings > Secrets and variables > Actions**: add a secret named
+   `LICHESS_TOKEN` with the bot's token.
+2. **Actions > Lichess match > Run workflow.**
+
+The results table appears on the run's page, with the games as a download. Those
+machines may be slower than yours, so keep the two sets of results apart. Do not run
+both at once with the same account.
 
 ## Record
 

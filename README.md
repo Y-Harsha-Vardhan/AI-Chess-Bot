@@ -41,6 +41,7 @@ tests/                  Tests
 lichess/                Lichess bridge
   HOW_TO_VERIFY_LICHESS.md  procedure to play and record a real game
   config.example.yml        lichess-bot configuration template
+  play.py                   plays a fixed number of games
   results.py                turns saved games into a results table
   games/                    committed PGNs from real games
 

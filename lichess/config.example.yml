@@ -26,6 +26,7 @@ engine:
     offer_draw_enabled: false
 
 move_overhead: 1000                  # milliseconds kept back for network delay
+quit_after_all_games_finish: true    # Ctrl-C lets a running game finish first
 
 # Only rated games against bots in the target range, one at a time, so the
 # results answer one question: how does it do against 1400-1599?

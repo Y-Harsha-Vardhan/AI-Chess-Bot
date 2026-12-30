@@ -16,10 +16,8 @@ GAMES = Path(__file__).resolve().parent / "games"
 POINTS = {"1-0": (1.0, 0.0), "0-1": (0.0, 1.0), "1/2-1/2": (0.5, 0.5)}
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    bot = sys.argv[1]
+def read_games(bot):
+    """Returns (finished rated games by `bot`, number of other games found)."""
     rows, skipped = [], 0
     for path in GAMES.glob("*.pgn"):
         with open(path, encoding="utf-8") as pgn:
@@ -37,9 +35,17 @@ def main():
                     "opponent": h[theirs], "rating": h.get(f"{theirs}Elo", "?"), "own": h.get(f"{mine}Elo", "?"),
                     "colour": mine, "points": POINTS[h["Result"]][us],
                     "ending": h.get("Termination", ""), "clock": h.get("TimeControl", ""), "link": h.get("Site", "")})
+    rows.sort(key=lambda r: r["when"])
+    return rows, skipped
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    bot = sys.argv[1]
+    rows, skipped = read_games(bot)
     if not rows:
         sys.exit(f"no finished rated games by {bot} in {GAMES}")
-    rows.sort(key=lambda r: r["when"])
 
     points = [r["points"] for r in rows]
     ratings = [int(r["rating"]) for r in rows if r["rating"].isdigit()]

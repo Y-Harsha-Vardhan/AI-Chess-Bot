@@ -1,0 +1,79 @@
+# Plays rated games on Lichess against bots rated 1400-1599 and keeps every result.
+#
+# Start it from the Actions tab: Lichess match > Run workflow.
+# Needs a repository secret named LICHESS_TOKEN with the bot account's token.
+# Do not run it while the same account is playing from another computer.
+
+name: Lichess match
+
+on:
+  workflow_dispatch:
+    inputs:
+      bot:
+        description: Lichess bot account
+        default: novastorm37
+        required: true
+      games:
+        description: Number of games
+        default: "10"
+        required: true
+
+permissions:
+  contents: read
+
+# One match at a time: the account can only be in one place.
+concurrency:
+  group: lichess-match
+
+env:
+  LICHESS_BOT_COMMIT: 7992cf74482974c86be6873cb18326286cc77cea
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      BOT: ${{ inputs.bot }}
+      GAMES: ${{ inputs.games }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build the engine
+        run: |
+          make engine/engine_uci
+          printf 'bench\nquit\n' | engine/engine_uci | tail -1
+
+      - name: Install lichess-bot
+        run: |
+          git clone --quiet https://github.com/lichess-bot-devs/lichess-bot.git "$RUNNER_TEMP/lichess-bot"
+          git -C "$RUNNER_TEMP/lichess-bot" checkout --quiet "$LICHESS_BOT_COMMIT"
+          pip install --quiet -r "$RUNNER_TEMP/lichess-bot/requirements.txt"
+
+      - name: Play
+        env:
+          LICHESS_BOT_TOKEN: ${{ secrets.LICHESS_TOKEN }}  # lichess-bot reads this itself
+        run: |
+          if [ -z "$LICHESS_BOT_TOKEN" ]; then
+            echo "::error::Add the bot's token as a repository secret named LICHESS_TOKEN"
+            exit 1
+          fi
+          rm -f lichess/games/*.pgn   # report this run only
+          sed "s#/path/to/AI-Chess-Bot#$PWD#" lichess/config.example.yml > lichess/config.yml
+          python lichess/play.py "$BOT" --games "$GAMES" --minutes 310 --lichess-bot "$RUNNER_TEMP/lichess-bot"
+
+      - name: Summarise
+        if: always()
+        run: python lichess/results.py "$BOT" && cat lichess/games/README.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lichess-games
+          path: lichess/games/
+          if-no-files-found: ignore
