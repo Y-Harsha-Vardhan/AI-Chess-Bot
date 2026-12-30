@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Play chess against Strategos, a C++ engine running in your browser, and watch it think.">
+  <meta name="theme-color" content="#0a0d12">
+  <meta name="color-scheme" content="dark">
+  <title>Play Strategos | Harsha Vardhan</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%236898e0' d='M34 76C34 60 46 56 48 48 42 50 36 56 30 54 24 52 24 46 28 42L42 26V14L52 23C68 28 72 48 68 76ZM26 80H74V90H26Z'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a href="../index.html#projects">Back to projects</a>
+    <nav>
+      <a href="../assets/writeups/chess-engine.html">How it works</a>
+      <a href="https://github.com/Y-Harsha-Vardhan/AI-Chess-Bot">Source</a>
+      <button type="button" id="help-open" aria-label="How to play">?</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="play" aria-label="Game">
+      <div class="title">
+        <h1>Play Strategos</h1>
+        <p id="status" role="status">Loading the engine…</p>
+      </div>
+
+      <div class="clock" id="clock-top" hidden><span></span><time role="timer"></time></div>
+      <div class="table">
+        <div id="bar" role="img" aria-label="Evaluation: even"><div id="bar-white"></div></div>
+        <div id="board" role="group" aria-label="Chess board"></div>
+        <div id="promotion" role="dialog" aria-label="Promote to" hidden></div>
+      </div>
+
+      <div class="clock" id="clock-bottom" hidden><span></span><time role="timer"></time></div>
+
+      <div class="controls" id="controls">
+        <button type="button" id="setup-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V19M5 12H19"/></svg>New game</button>
+        <button type="button" id="undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6L4 11L9 16M4 11H15A5 5 0 0 1 15 21H12"/></svg>Undo</button>
+        <button type="button" id="flip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4V20M4 8L8 4L12 8M16 20V4M12 16L16 20L20 16"/></svg>Flip</button>
+        <button type="button" id="resign" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4H18L15 8.5L18 13H6"/></svg><span>Resign</span></button>
+        <button type="button" id="panel-open" class="phone-only" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V12M10 20V4M16 20V9M22 20V14"/></svg>Engine</button>
+      </div>
+    </section>
+
+    <aside id="panel">
+      <button type="button" id="panel-close" class="phone-only">Close</button>
+      <section aria-labelledby="thinking-title">
+        <h2 id="thinking-title">What it's thinking</h2>
+        <dl class="stats">
+          <div><dt>Evaluation</dt><dd id="score">0.00</dd></div>
+          <div><dt>Depth</dt><dd id="depth">–</dd></div>
+          <div><dt>Positions</dt><dd id="nodes">–</dd></div>
+          <div><dt>Per second</dt><dd id="speed">–</dd></div>
+        </dl>
+        <p id="note" class="note">Each line is one search depth: a score, then the moves it expects. Plus means White is better.</p>
+        <ol id="depths" aria-label="Search depths, deepest first"></ol>
+      </section>
+
+      <section aria-labelledby="moves-title">
+        <h2 id="moves-title">Moves</h2>
+        <ol id="moves"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="setup" aria-labelledby="setup-title">
+    <h2 id="setup-title">New game</h2>
+    <button type="button" id="new-default" class="main">Play with default settings<small>White, no clock, 1.5 s per move</small></button>
+    <p class="or">or choose your own</p>
+    <fieldset class="choice" id="clock-choice">
+      <legend>Game clock</legend>
+      <label><input type="radio" name="clock" value="0" checked><span>None</span></label>
+      <label><input type="radio" name="clock" value="3"><span>3 min</span></label>
+      <label><input type="radio" name="clock" value="5"><span>5 min</span></label>
+      <label><input type="radio" name="clock" value="10"><span>10 min</span></label>
+    </fieldset>
+
+    <fieldset class="choice" id="think-choice">
+      <legend>Engine thinks per move</legend>
+      <label><input type="radio" name="ms" value="500"><span>0.5 s</span></label>
+      <label><input type="radio" name="ms" value="1500" checked><span>1.5 s</span></label>
+      <label><input type="radio" name="ms" value="4000"><span>4 s</span></label>
+    </fieldset>
+    <div class="sides">
+      <button type="button" id="new-white">Play as White</button>
+      <button type="button" id="new-black">Play as Black</button>
+    </div>
+    <form method="dialog" id="setup-cancel"><button>Back to the game</button></form>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">Play Strategos</h2>
+    <p>A chess engine I wrote in C++. It runs entirely on your device.</p>
+    <h3>What to expect</h3>
+    <ul>
+      <li>About 2 MB to download once. After that it works offline.</li>
+      <li>Your own processor does the thinking, so a phone may get a little warm and use some battery.</li>
+      <li>Your game stays on this device. If you leave, it pauses, and it's still here when you come back.</li>
+    </ul>
+    <h3>How to play</h3>
+    <ul>
+      <li>Tap a piece, then a dot to move there. You can also drag it.</li>
+      <li>Choose your colour when you start a new game, and either a game clock or how long the engine thinks per move.</li>
+      <li>You can undo moves in games without a clock.</li>
+      <li class="phone-only">Tap Engine to see what it's thinking.</li>
+      <li>To play full screen, choose "Add to Home screen" or "Install" in your browser's menu.</li>
+    </ul>
+    <form method="dialog"><button class="main">Start playing</button></form>
+  </dialog>
+
+  <script src="clock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

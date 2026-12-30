@@ -1,0 +1,66 @@
+[Event "rated rapid game"]
+[Site "https://lichess.org/game/T4XtVOhm"]
+[Date "2026.12.30"]
+[Round "-"]
+[White "kilochess16"]
+[Black "novastorm37"]
+[Result "0-1"]
+[GameId "T4XtVOhm"]
+[UTCDate "2026.12.30"]
+[UTCTime "08:41:07"]
+[WhiteElo "1404"]
+[BlackElo "3001"]
+[WhiteRatingDiff "+0"]
+[BlackRatingDiff "+0"]
+[WhiteTitle "BOT"]
+[BlackTitle "BOT"]
+[Variant "Standard"]
+[TimeControl "600+0"]
+[ECO "C42"]
+[Opening "Petrov's Defense"]
+[Termination "Normal"]
+
+1. e4 { [%clk 0:10:00] } 1... e5 { [%clk 0:10:00] } 2. Nf3 { [%clk 0:09:59] }
+2... Nf6 { [%clk 0:10:00] } 3. d3 { [%clk 0:09:58] } 3... Nc6
+{ [%clk 0:09:59] } 4. Nc3 { [%clk 0:09:57] } 4... d5 { [%clk 0:09:39] } ( 4...
+d5 5. exd5 Nxd5 6. Nxd5 Qxd5 7. c4 Bb4+ 8. Bd2 Qd6 9. Bxb4 Qxb4+ 10. Qd2 a5
+{ [%eval -0.08,13] } ) 5. exd5 { [%clk 0:09:56] } 5... Nxd5 { [%clk 0:09:19] }
+( 5... Nxd5 6. Nxd5 Qxd5 7. c4 Qd6 8. Be3 Nd4 9. c5 Qxc5 10. Bxd4 exd4 11. Qa4+
+b5 12. Qxd4 { [%eval 0.00,14] } ) 6. Nxd5 { [%clk 0:09:54] } 6... Qxd5
+{ [%clk 0:09:01] } ( 6... Qxd5 7. c4 Bb4+ 8. Bd2 Qd6 9. Bxb4 Qxb4+ 10. Qd2 Qd6
+11. Be2 O-O 12. O-O Bf5 { [%eval -0.04,13] } ) 7. c4 { [%clk 0:09:53] } 7...
+Bb4+ { [%clk 0:08:42] } ( 7... Bb4+ 8. Bd2 Qd6 9. Bxb4 Qxb4+ 10. Qd2 a5 11. a3
+Qxd2+ 12. Kxd2 Bf5 13. h4 { [%eval -0.05,14] } ) 8. Bd2 { [%clk 0:09:52] } 8...
+Qd6 { [%clk 0:08:25] } ( 8... Qd6 9. Bxb4 Qxb4+ 10. Qd2 a5 11. a3 Qxd2+ 12.
+Kxd2 Be6 13. Re1 f6 14. h4 h5 15. Be2 { [%eval -0.05,14] } ) 9. Bxb4
+{ [%clk 0:09:51] } 9... Qxb4+ { [%clk 0:08:07] } ( 9... Qxb4+ 10. Qd2 a5 11. a3
+Qd6 12. Be2 O-O 13. Rb1 Be6 14. O-O f5 15. b4 e4 16. c5 { [%eval -0.13,14] } )
+10. Qd2 { [%clk 0:09:50] } 10... a5 { [%clk 0:07:51] } ( 10... a5 11. a3 Qd6
+12. Be2 O-O 13. O-O f5 14. h4 Be6 15. Rae1 Nd4 16. b4 Nxe2+ 17. Qxe2
+{ [%eval -0.15,14] } ) 11. Be2 { [%clk 0:09:49] } 11... O-O { [%clk 0:07:35] }
+( 11... O-O 12. a3 Qd6 13. O-O b6 14. h4 f5 15. Rae1 Be6 16. b4 h5 17. b5 Nd4
+18. Nxd4 { [%eval -0.16,14] } ) 12. Qxb4 { [%clk 0:09:48] } 12... axb4
+{ [%clk 0:07:19] } ( 12... axb4 13. a3 f5 14. h4 e4 15. dxe4 fxe4 16. Ng5 Nd4
+17. Rc1 bxa3 18. bxa3 Bf5 19. Rb1 { [%eval -0.34,14] } ) 13. Nd2
+{ [%clk 0:09:47] } 13... Nd4 { [%clk 0:07:04] } ( 13... Nd4 14. Bd1 f6 15. h4
+Bd7 16. g4 b5 17. Nf3 bxc4 18. Nxd4 exd4 19. dxc4 c5 { [%eval -0.55,13] } ) 14.
+Bd1 { [%clk 0:09:46] } 14... g5 { [%clk 0:06:50] } ( 14... g5 15. h4 Bf5 16.
+hxg5 Bxd3 17. a4 c5 18. Nb3 Bxc4 19. Nxc5 b5 20. Bf3 Nxf3+ { [%eval -0.58,13] }
+) 15. O-O { [%clk 0:09:45] } 15... f6 { [%clk 0:06:36] } ( 15... f6 16. a4 b6
+17. h3 c5 18. b3 h6 19. g4 Be6 20. Ne4 { [%eval -0.64,13] } ) 16. Nb3
+{ [%clk 0:09:44] } 16... Rd8 { [%clk 0:06:23] } ( 16... Rd8 17. Nd2 Kg7 18. f3
+Ne6 19. Bc2 { [%eval -0.85,13] } ) 17. Nxd4 { [%clk 0:09:42] } 17... Rxd4
+{ [%clk 0:06:10] } ( 17... Rxd4 18. Bc2 Bf5 19. Rfd1 Rad8 20. a3 bxa3 21. bxa3
+Kf7 { [%eval -1.20,16] } ) 18. Bc2 { [%clk 0:09:41] } 18... Bf5
+{ [%clk 0:05:57] } ( 18... Bf5 19. Rfd1 Rad8 20. a3 bxa3 21. bxa3 Kg7 22. Kf1
+Bxd3+ 23. Bxd3 Rxd3 24. Rxd3 Rxd3 25. Ke2 e4 { [%eval -1.24,15] } ) 19. Rfd1
+{ [%clk 0:09:40] } 19... Rad8 { [%clk 0:05:45] } ( 19... Rad8 20. a3 bxa3 21.
+bxa3 Bxd3 22. Bxd3 Rxd3 23. Rxd3 Rxd3 24. a4 Rc3 25. a5 Rxc4 26. Rb1 b6
+{ [%eval -1.31,16] } ) 20. a3 { [%clk 0:09:39] } 20... bxa3 { [%clk 0:05:33] }
+( 20... bxa3 { [%eval -1.45,15] } ) 21. Rxa3 { [%clk 0:09:38] } 21... e4
+{ [%clk 0:05:22] } ( 21... e4 22. Ra7 exd3 23. Bb3 Rb8 24. c5+ Kg7 25. h3 d2
+26. g4 Be4 27. Be6 Re8 28. Bf5 Bd5 { [%eval -1.44,15] } ) 22. dxe4
+{ [%clk 0:09:36] } 22... Rxd1+ { [%clk 0:05:21] } ( 22... Rxd1+ 23. Bxd1 Rxd1#
+{ [%eval #-2,3] } ) 23. Bxd1 { [%clk 0:09:35] } 23... Rxd1# { [%clk 0:05:21] }
+( 23... Rxd1# { [%eval #-1,1] } ) 0-1
+

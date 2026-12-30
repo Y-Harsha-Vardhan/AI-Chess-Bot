@@ -11,8 +11,12 @@ struct Probe {
 };
 
 int main() {
-    init_book();
-    std::cout << "Book entries loaded: " << opening_entries_count << "\n\n";
+    strategos::OpeningBook book;
+    if (!book.load("Titans.bin")) {
+        std::cout << "Titans.bin not found\n";
+        return 1;
+    }
+    std::cout << "Book entries loaded: " << book.entries().size() << "\n\n";
 
     Probe probes[] = {
         {"Startpos",                "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"},
@@ -27,16 +31,8 @@ int main() {
     };
 
     for (const auto& p : probes) {
-        chess::Board b(p.fen);
-        int idx = get_move_from_book(b);
-        if (idx == -1) {
-            std::cout << "  " << p.name << ": (not in book)\n";
-        } else {
-            std::string mv = get_uci_from_polyglot_move(
-                bigEndianToLittleEndian16(entries[idx].move));
-            std::cout << "  " << p.name << ": " << mv << "\n";
-        }
+        const chess::Move move = book.best(chess::Board(p.fen));
+        std::cout << "  " << p.name << ": "
+                  << (move == chess::Move::NO_MOVE ? "(not in book)" : chess::uci::moveToUci(move)) << "\n";
     }
-    free_book();
-    return 0;
 }

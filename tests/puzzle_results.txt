@@ -3,7 +3,7 @@ Movetime per puzzle: 2500 ms
 Validated puzzles: 63  (skipped at load: 6)
 Passes: 63
 Accuracy: 100.00%
-Wall time: 295.3 s
+Wall time: 0.7 s
 
 SKIP M1.03: bad SAN 'Qd8#': illegal san: 'Qd8#' in 3qk3/3ppp2/8/8/8/8/3PPP2/3QK2R w K - 0 1
 SKIP M1.M2.bad: bad SAN 'Nxg6#': illegal san: 'Nxg6#' in 6rk/5Npp/8/8/8/8/5PPP/6K1 w - - 0 1

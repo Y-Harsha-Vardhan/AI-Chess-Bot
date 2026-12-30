@@ -1,60 +1,60 @@
-# lichess-bot configuration template for Strategos.
+# lichess-bot settings for Strategos. See HOW_TO_VERIFY_LICHESS.md.
 #
-# 1. Copy this file:    cp lichess/config.example.yml lichess/config.yml
-# 2. Replace YOUR_OAUTH_TOKEN_HERE with a personal token whose scope is
-#    `bot:play` from https://lichess.org/account/oauth/token.
-# 3. lichess/config.yml is git-ignored on purpose — never commit your token.
-# 4. Edit `engine.dir` to the absolute path of this repo's `engine/`.
-# 5. Run:                python3 lichess-bot.py --config ../lichess/config.yml
-#
-# The fields below mirror lichess-bot's official schema; see
-# https://github.com/lichess-bot-devs/lichess-bot for the full list.
+# Copy to lichess/config.yml, which git ignores, then fill in the token and
+# replace /path/to/AI-Chess-Bot. Never commit the token.
 
-token: "YOUR_OAUTH_TOKEN_HERE"
-
+token: "PASTE_TOKEN_HERE"            # needs only the bot:play permission
 url: "https://lichess.org/"
 
 engine:
-  dir: "../engine"          # path to the directory that holds engine_uci
-  name: "engine_uci"        # binary name (Strategos UCI wrapper)
+  dir: "/path/to/AI-Chess-Bot/engine"
+  name: "engine_uci"
+  working_dir: "/path/to/AI-Chess-Bot/engine"
   protocol: "uci"
-  ponder: false             # Strategos does not support pondering
-  working_dir: "../engine"  # so any future code can find Titans.bin
-
-  # No UCI options need to be set; the engine has no spin/check options.
-  uci_options: {}
-
-  # Strategos has no built-in opening book wired through UCI (the existing
-  # Polyglot reader runs only in the interactive CLI). Let lichess-bot
-  # supply book moves if you want them in bot games:
-  polyglot:
+  ponder: false                      # Strategos does not think on the opponent's time
+  polyglot:                          # lichess-bot plays the book moves
     enabled: true
     book:
       standard:
-        - "../engine/Titans.bin"
+        - "/path/to/AI-Chess-Bot/engine/Titans.bin"
     min_weight: 1
     selection: "weighted_random"
     max_depth: 8
+    normalization: "none"
+  draw_or_resign:                    # play every game to its end
+    resign_enabled: false
+    offer_draw_enabled: false
 
+move_overhead: 1000                  # milliseconds kept back for network delay
+quit_after_all_games_finish: true    # Ctrl-C lets a running game finish first
+
+# Only rated games against bots in the target range, one at a time, so the
+# results answer one question: how does it do against 1800-1999?
 challenge:
   concurrency: 1
-  sort_by: "best"
   accept_bot: true
-  only_bot: false
-  max_increment: 30
+  only_bot: true
+  min_rating: 1800
+  max_rating: 1999
+  min_base: 600
+  max_base: 600
   min_increment: 0
-  max_base: 1800             # accept up to 30+30
-  min_base: 60               # accept down to 1+0
-  variants:
-    - standard
-  time_controls:
-    - bullet
-    - blitz
-    - rapid
-  modes:
-    - rated
-    - casual
+  max_increment: 5
+  variants: [standard]
+  time_controls: [rapid]
+  modes: [rated]
 
 matchmaking:
-  allow_matchmaking: false   # flip to true to auto-challenge bots in your
-                             # rating band; see lichess-bot docs.
+  allow_matchmaking: true
+  challenge_timeout: 1               # minutes between games
+  challenge_variant: "standard"
+  challenge_initial_time: [600]
+  challenge_increment: [0]
+  challenge_mode: "rated"
+  opponent_min_rating: 1800
+  opponent_max_rating: 1999
+  opponent_rating_difference:        # leave empty: a number here overrides the range above
+  challenge_filter: "coarse"         # do not ask again after a refusal
+
+pgn_directory: "/path/to/AI-Chess-Bot/lichess/games"   # every game is saved, losses included
+pgn_file_grouping: "game"

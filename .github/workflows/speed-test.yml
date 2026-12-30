@@ -1,0 +1,40 @@
+# Measures how fast the engine searches on GitHub's machines, to compare with
+# the computer the earlier matches were played on. Four machines are sampled
+# because they are shared and not all the same.
+
+name: Speed test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/speed-test.yml
+
+permissions:
+  contents: read
+
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build the engine
+        run: make engine/engine_uci
+
+      - name: Measure
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          for run in $(seq 15); do
+            printf 'bench 8\nquit\n' | engine/engine_uci | tail -1
+          done | tee runs.txt
+          sort -n -k7 runs.txt | awk '{ s[NR] = $7 } END {
+            printf "slowest %.2fM, middle %.2fM, fastest %.2fM positions/s\n",
+                   s[1] / 1e6, s[int((NR + 1) / 2)] / 1e6, s[NR] / 1e6 }' | tee -a "$GITHUB_STEP_SUMMARY"

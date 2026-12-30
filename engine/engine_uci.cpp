@@ -1,116 +1,137 @@
-// Minimal UCI wrapper around the Strategos engine.
+// UCI front end for Strategos.
 // Supports: uci, isready, ucinewgame, position fen <FEN> [moves ...],
 //           position startpos [moves ...],
 //           go [depth N] [movetime MS] [wtime MS btime MS [winc MS] [binc MS] [movestogo N]],
-//           quit.
-// Reuses init(), init_eval_masks(), alpha_beta(), hash_table from engine.cpp.
+//           setoption name Move Overhead value MS, bench [depth], quit.
 
 #define ENGINE_AS_LIB
 #include "engine.cpp"
+
 #include <sstream>
 
-static void apply_trailing_moves(chess::Board &board, const std::string &tail) {
-    std::istringstream iss(tail);
-    std::string tok;
-    while (iss >> tok) {
-        board.makeMove(chess::uci::uciToMove(board, tok));
+using namespace strategos;
+
+// Fixed positions for `bench`. The node total is a fingerprint of the search:
+// it must not move when a change is only meant to make the engine faster.
+static const char *BENCH_POSITIONS[] = {
+    "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+    "r1bq1rk1/pp2bppp/2n1pn2/2pp4/3P1B2/2PBPN2/PP1N1PPP/R2QK2R w KQ - 0 8",
+    "rnbqkbnr/ppp2ppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 3",
+    "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+    "rnbqkb1r/pp2pppp/3p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R b KQkq - 2 5",
+    "rnbq1rk1/ppp1ppbp/3p1np1/8/2PPP3/2N2N2/PP3PPP/R1BQKB1R w KQ - 2 6",
+    "r2q1rk1/ppp2ppp/2np1n2/2b1p1B1/2B1P1b1/2NP1N2/PPP2PPP/R2Q1RK1 w - - 6 8",
+    "r1b1kb1r/ppp1pppp/2n5/q2P4/4pB2/2P1Q3/P3PPPP/R3KBNR b KQkq - 0 11",
+    "2rq1rk1/pb1n1ppN/4p3/1pb5/3P1Pn1/P1N5/1PQ1B1PP/R1B2RK1 b - - 0 16",
+    "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1",
+    "8/pp3k2/2p2p2/3p1P2/3P2P1/2P1K3/PP6/8 w - - 0 40",
+    "4rrk1/pp1n3p/3q2pQ/2p1pb2/2PP4/2P3N1/P2B2PP/4RRK1 b - - 7 19",
+    "3r2k1/5ppp/p3p3/1p6/8/1P2P1P1/P4P1P/2R3K1 w - - 0 25",
+};
+
+static void bench(int depth) {
+    Searcher searcher;
+    std::uint64_t nodes = 0;
+    double seconds = 0;
+    for (const char *fen : BENCH_POSITIONS) {
+        searcher.clear();
+        const SearchResult r = searcher.search(Board(fen), {depth, 0});
+        std::cout << chess::uci::moveToUci(r.best) << " " << r.nodes << "  " << fen << "\n";
+        nodes += r.nodes;
+        seconds += r.seconds;
+    }
+    std::cout << "bench depth " << depth << " nodes " << nodes << " nps "
+              << static_cast<std::uint64_t>(nodes / std::max(seconds, 1e-9)) << "\n" << std::flush;
+}
+
+static void print_info(const SearchResult &r) {
+    std::cout << "info depth " << r.depth << " score ";
+    if (const int mate = mate_in(r.score)) std::cout << "mate " << mate;
+    else std::cout << "cp " << r.score;
+    std::cout << " nodes " << r.nodes << " time " << static_cast<int>(r.seconds * 1000) << " pv";
+    for (const Move &move : r.line) std::cout << " " << chess::uci::moveToUci(move);
+    std::cout << "\n" << std::flush;
+}
+
+static void set_position(Board &board, std::istringstream &args) {
+    std::string word, fen;
+    args >> word;
+    if (word == "startpos") {
+        fen = chess::constants::STARTPOS;
+        args >> word;  // "moves", if present
+    } else if (word == "fen") {
+        while (args >> word && word != "moves") fen += (fen.empty() ? "" : " ") + word;
+    } else {
+        return;
+    }
+    board = Board(fen);
+    while (args >> word) {
+        const Move move = parse_move(board, word);
+        if (move == Move::NO_MOVE) {
+            std::cout << "info string illegal move " << word << "\n" << std::flush;
+            return;
+        }
+        board.makeMove(move);
     }
 }
 
-// Parse "<token> N" out of `line`, return N or -1 if absent.
-static int parse_int_after(const std::string &line, const std::string &token) {
-    size_t p = line.find(token);
-    if (p == std::string::npos) return -1;
-    p += token.size();
-    while (p < line.size() && line[p] == ' ') ++p;
-    if (p >= line.size()) return -1;
-    try { return std::stoi(line.substr(p)); }
-    catch (...) { return -1; }
-}
-
-// Convert UCI clock info (wtime/btime/winc/binc/movestogo) into a per-move
-// budget in ms. Heuristic: divide our remaining time by `movestogo` (or 30
-// for sudden-death), add ~80% of our increment, then cap at 80% of remaining
-// time to leave a flag-safety margin.
-static int budget_from_clock(int our_time_ms, int our_inc_ms, int movestogo) {
-    if (our_time_ms <= 0) return 1000;
-    int slots = movestogo > 0 ? movestogo : 30;
-    int budget = our_time_ms / slots;
-    if (our_inc_ms > 0) budget += (our_inc_ms * 8) / 10;
-    int cap = (our_time_ms * 8) / 10;
-    if (budget > cap) budget = cap;
-    if (budget < 50) budget = 50;
-    return budget;
+static Limits parse_limits(std::istringstream &args, Color side, int overhead_ms) {
+    Limits limits;
+    bool has_clock = false;
+    int time[2] = {0, 0}, inc[2] = {0, 0}, moves_to_go = 0;
+    std::string word;
+    while (args >> word) {
+        if (word == "depth") args >> limits.depth;
+        else if (word == "movetime") args >> limits.movetime_ms;
+        else if (word == "wtime") { args >> time[0]; has_clock = true; }
+        else if (word == "btime") { args >> time[1]; has_clock = true; }
+        else if (word == "winc") args >> inc[0];
+        else if (word == "binc") args >> inc[1];
+        else if (word == "movestogo") args >> moves_to_go;
+    }
+    if (has_clock && limits.movetime_ms <= 0) {
+        const int us = side == Color::WHITE ? 0 : 1;
+        const int depth = limits.depth;
+        limits = limits_from_clock(time[us], inc[us], moves_to_go, overhead_ms);
+        limits.depth = depth;
+    }
+    return limits;
 }
 
 int main() {
-    init();
-    init_eval_masks();
-    chess::Board board(chess::constants::STARTPOS);
+    Searcher searcher;
+    Board board(chess::constants::STARTPOS);
+    int overhead_ms = 10;
     std::string line;
     while (std::getline(std::cin, line)) {
-        if (line == "uci") {
-            std::cout << "id name Strategos\n"
-                      << "id author Y-Harsha-Vardhan\n"
-                      << "uciok\n" << std::flush;
-        } else if (line == "isready") {
+        std::istringstream args(line);
+        std::string command;
+        args >> command;
+        if (command == "uci") {
+            std::cout << "id name Strategos\nid author Y-Harsha-Vardhan\n"
+                      << "option name Move Overhead type spin default 10 min 0 max 5000\nuciok\n" << std::flush;
+        } else if (command == "isready") {
             std::cout << "readyok\n" << std::flush;
-        } else if (line == "ucinewgame") {
-            hash_table.clear();
-            clear_data();
-        } else if (line.rfind("position", 0) == 0) {
-            size_t fp = line.find("fen ");
-            size_t sp = line.find("startpos");
-            size_t mp = line.find(" moves ");
-            if (fp != std::string::npos) {
-                std::string fen = (mp != std::string::npos)
-                    ? line.substr(fp + 4, mp - (fp + 4))
-                    : line.substr(fp + 4);
-                board = chess::Board(fen);
-            } else if (sp != std::string::npos) {
-                board = chess::Board(chess::constants::STARTPOS);
-            }
-            if (mp != std::string::npos) {
-                apply_trailing_moves(board, line.substr(mp + 7));
-            }
-        } else if (line.rfind("go", 0) == 0) {
-            int depth        = parse_int_after(line, "depth");
-            int movetime_ms  = parse_int_after(line, "movetime");
-            int wtime        = parse_int_after(line, "wtime");
-            int btime        = parse_int_after(line, "btime");
-            int winc         = parse_int_after(line, "winc");
-            int binc         = parse_int_after(line, "binc");
-            int movestogo    = parse_int_after(line, "movestogo");
-
-            // Resolve effective per-move budget.
-            if (movetime_ms < 0 && (wtime > 0 || btime > 0)) {
-                bool we_are_white = board.sideToMove() == chess::Color::WHITE;
-                int our_time = we_are_white ? wtime : btime;
-                int our_inc  = we_are_white ? winc  : binc;
-                if (our_inc < 0) our_inc = 0;
-                movetime_ms = budget_from_clock(our_time, our_inc, movestogo);
-            }
-            if (depth < 0) depth = MAX_DEPTH;
-
-            hash_table.clear();
-            clear_data();
-            int num_nodes = 0;
-            auto t0 = std::chrono::system_clock::now();
-            chess::Move best;
-            int max_d = (depth > MAX_DEPTH) ? MAX_DEPTH : depth;
-            for (int cd = 1; cd <= max_d; cd++) {
-                alpha_beta(-INFINITE, INFINITE, cd, board, num_nodes);
-                best = hash_table[board.zobrist()].first.first.first;
-                if (movetime_ms > 0) {
-                    auto dt = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::system_clock::now() - t0).count();
-                    if (dt >= movetime_ms) break;
-                }
-            }
-            std::cout << "bestmove " << chess::uci::moveToUci(best) << "\n" << std::flush;
-        } else if (line == "quit") {
+        } else if (command == "setoption") {
+            std::string name, move, overhead, value;  // setoption name Move Overhead value N
+            int ms = 0;
+            if (args >> name >> move >> overhead >> value >> ms && move == "Move" && overhead == "Overhead")
+                overhead_ms = std::clamp(ms, 0, 5000);
+        } else if (command == "ucinewgame") {
+            searcher.clear();
+        } else if (command == "position") {
+            set_position(board, args);
+        } else if (command == "go") {
+            const SearchResult r = searcher.search(board, parse_limits(args, board.sideToMove(), overhead_ms), print_info);
+            std::cout << "bestmove " << (r.best == Move::NO_MOVE ? "0000" : chess::uci::moveToUci(r.best)) << "\n"
+                      << std::flush;
+        } else if (command == "bench") {
+            int depth = 5;
+            args >> depth;
+            bench(depth);
+        } else if (command == "quit") {
             break;
         }
     }
-    return 0;
 }
