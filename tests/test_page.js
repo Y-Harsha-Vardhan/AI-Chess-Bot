@@ -89,6 +89,14 @@ async function openPage(port, url, { width, height, mobile }) {
     },
     key: async (key) => { for (const type of ["keyDown", "keyUp"]) await send("Input.dispatchKeyEvent", { type, key }); },
     yourMove: () => until("canMove()"),
+    // Start a game from the new game screen, opening it if needed.
+    newGame: async (button, minutes) => {
+      await until("game.status || game.thinking");
+      if (!await run("$('setup').open")) await click("#setup-open");
+      if (minutes !== undefined) await click(`input[name=clock][value="${minutes}"]`);
+      await click(button);
+      await until("!$('setup').open");
+    },
     // Load a position reached by legal moves, with the player to move.
     setUp: async (moves, human) => {
       await run(`interrupt(); game.human = "${human}"; game.flipped = ${human === "b"}; game.moves = ${JSON.stringify(moves.split(" "))}; requestStatus()`);
@@ -107,6 +115,15 @@ const moves = (page) => page.run("game.moves.join(' ')");
 const statusText = (page) => page.run("document.getElementById('status').textContent");
 
 async function testControls(page) {
+  // The first screen is the settings; nothing else on the page offers them.
+  await page.yourMove();
+  assert.strictEqual(await page.run("$('setup').open"), true);
+  assert.strictEqual(await page.run("$('setup-cancel').hidden"), true);
+  assert.strictEqual(await page.run("document.querySelectorAll('aside input').length"), 0);
+  await page.shot("setup");
+  await page.click('input[name=clock][value="10"]');
+  await page.click('#new-default');
+  assert.strictEqual(await page.run("[game.minutes, game.ms, game.human, game.clock].join()"), "0,1500,w,");
   await page.yourMove();
   await page.until("book");
   assert.strictEqual(await statusText(page), "Your move.");
@@ -144,14 +161,14 @@ async function testControls(page) {
   assert.strictEqual((await moves(page)).split(" ").length, 6);
 
   // Keyboard only: focus e2, pick it up, go up two, drop it.
-  await page.click("#new-white");
+  await page.newGame("#new-white");
   await page.yourMove();
   await page.run("squares.e2.focus()");
   for (const key of ["Enter", "ArrowUp", "ArrowUp", "Enter"]) await page.key(key);
   await page.until("game.moves[0] === 'e2e4'");
 
   // New game as Black while it is thinking: the engine opens, the board turns.
-  await page.click("#new-black");
+  await page.newGame("#new-black");
   await page.until("game.moves.length === 1");
   await page.yourMove();
   assert.strictEqual(await page.run("$('board').firstChild.dataset.square"), "h1");
@@ -161,6 +178,7 @@ async function testControls(page) {
 }
 
 async function testSpecialMoves(page) {
+  await page.newGame("#new-default");
   await page.yourMove();
   await page.setUp("e2e4 e7e5 g1f3 b8c6 f1c4 g8f6", "w");
   await page.clickMove("e1g1");
@@ -196,9 +214,10 @@ async function testSpecialMoves(page) {
 }
 
 async function testClock(page) {
+  await page.newGame("#new-default");
   await page.yourMove();
   assert.strictEqual(await page.run("$('clock-top').hidden"), true);
-  await page.click('input[name=clock][value="3"]');
+  await page.newGame("#new-white", 3);
   await page.yourMove();
   const times = () => page.run("[game.clock.remaining('w'), game.clock.remaining('b')]");
   assert.strictEqual(await page.run("$('clock-bottom').innerText.replace(/\\s+/g, ' ')"), "You 3:00");
@@ -223,10 +242,14 @@ async function testClock(page) {
   assert(spent > 500 && spent < 9300, `engine used ${spent} ms`);
   await page.shot("clock");
 
-  // Changing the setting mid-game waits for the next game.
+  // Looking at the settings and going back changes nothing.
+  await page.click("#setup-open");
   await page.click('input[name=clock][value="10"]');
-  assert.strictEqual(await page.run("game.moves.length"), 8);
-  assert.match(await page.run("$('clock-note').textContent"), /next new game/);
+  await page.click("#setup-cancel button");
+  assert.strictEqual(await page.run("[game.moves.length, game.minutes].join()"), "8,3");
+  await page.click("#setup-open");
+  assert.strictEqual(await page.run("chosen('clock')"), 3);
+  await page.click("#setup-cancel button");
 
   // The player's flag falls.
   await page.yourMove();
@@ -237,7 +260,7 @@ async function testClock(page) {
   assert.strictEqual(await page.run("game.moves.length"), 8, "no moves after the flag");
 
   // The engine's flag falls while it is thinking.
-  await page.click("#new-white");
+  await page.newGame("#new-white", 10);
   await page.yourMove();
   assert.deepStrictEqual(await times(), [600000, 600000]);
   await page.setUp("a2a3 h7h5 h2h4 a7a6 b2b3 h8h6", "w");
@@ -250,8 +273,7 @@ async function testClock(page) {
   assert.strictEqual(await page.run("game.moves.length"), 7);
 
   // Back to no clock.
-  await page.click('input[name=clock][value="0"]');
-  await page.click("#new-black");
+  await page.newGame("#new-black", 0);
   await page.until("game.moves.length === 1");
   await page.yourMove();
   assert.strictEqual(await page.run("game.clock"), null);
@@ -263,8 +285,7 @@ async function testComingBack(page) {
   await page.yourMove();
   assert.strictEqual(await page.run("$('help').open"), false, "no welcome on a computer");
   assert.strictEqual(await page.run("$('clock-bottom').offsetHeight"), 0);
-  await page.click('input[name=clock][value="5"]');
-  await page.click("#new-black");
+  await page.newGame("#new-black", 5);
   await page.until("game.moves.length === 1");
   await page.yourMove();
   await page.clickMove("a7a6");
@@ -302,7 +323,7 @@ async function testComingBack(page) {
   await page.until("book");
   offline = false;
   assert.strictEqual(await moves(page), played);
-  assert.strictEqual(await page.run("game.human + chosen('clock') + game.clock.side"), "b5b");
+  assert.strictEqual(await page.run("game.human + game.minutes + game.clock.side"), "b5b");
 
   // Resigning takes two presses, and the result survives a reload.
   await page.click("#resign");
@@ -337,7 +358,7 @@ function nativePlayer() {
 async function testFullGame(page, human) {
   await page.yourMove();
   await page.run("document.querySelector('input[name=ms]:checked').value = 40");
-  await page.click(human === "w" ? "#new-white" : "#new-black");
+  await page.newGame(human === "w" ? "#new-white" : "#new-black");
   const memory = () => page.run("performance.memory.usedJSHeapSize");
   const start = await memory();
   const player = nativePlayer();
@@ -365,6 +386,8 @@ async function testPhone(page) {
   assert.strictEqual(await page.run("$('help').open"), true, "welcome on the first visit");
   await page.shot("phone-welcome");
   await page.click("#help button");
+  await page.until("$('setup').open");  // then the settings
+  await page.click("#new-default");
   assert.strictEqual(await page.run("$('help').open"), false);
   await fits();
   await page.clickMove("d2d4");

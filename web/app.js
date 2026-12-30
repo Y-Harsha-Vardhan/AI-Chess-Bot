@@ -28,6 +28,8 @@ const game = {
   flipped: false,
   status: null,   // last answer from the worker; null while waiting for one
   thinking: false,
+  minutes: 0,     // on each side's clock; 0 for no clock
+  ms: 1500,       // thinking time per move without a clock
   clock: null,    // a ChessClock in timed games
   ended: "",     // how the game ended, if not on the board: time or resignation
 };
@@ -68,8 +70,8 @@ function think() {
   game.thinking = true;
   $("depths").replaceChildren();
   $("note").textContent = LEGEND;
-  // With a clock the engine shares out its own time; otherwise it gets the chosen time per move.
-  const limit = game.clock ? { left: game.clock.remaining(game.status.turn) } : { ms: chosen("ms") };
+  // With a clock the engine shares out its own time; otherwise it gets a fixed time per move.
+  const limit = game.clock ? { left: game.clock.remaining(game.status.turn) } : { ms: game.ms };
   worker.postMessage({ type: "think", moves: game.moves, ...limit });
   drawStatus();
 }
@@ -103,16 +105,15 @@ function newGame(human) {
   game.moves = [];
   game.human = human;
   game.flipped = human === "b";
-  const minutes = chosen("clock");
-  game.clock = minutes ? new ChessClock(minutes * 60000) : null;
+  game.minutes = chosen("clock");
+  game.ms = chosen("ms");
+  game.clock = game.minutes ? new ChessClock(game.minutes * 60000) : null;
   game.ended = "";
   showGame();
 }
 
 function showGame() {
   document.body.classList.toggle("timed", !!game.clock);
-  $("clock-note").textContent = "";
-  drawChoices();
   drawClocks();
   clearThinking();
   requestStatus();
@@ -179,13 +180,31 @@ function drawClocks() {
   }
 }
 
-// Time per move matters unless this game and the next both have a clock.
-function drawChoices() { $("think-choice").hidden = !!game.clock && chosen("clock") > 0; }
+// ---------------------------------------------------------------- New game screen
 
-function chooseClock() {
+const DEFAULTS = { minutes: 0, ms: 1500 };
+
+function choose({ minutes, ms }) {
+  for (const [name, value] of [["clock", minutes], ["ms", ms]]) {
+    const input = document.querySelector(`input[name=${name}][value="${value}"]`);
+    if (input) input.checked = true;
+  }
   drawChoices();
-  if (!humanMovesPlayed()) return newGame(game.human);
-  $("clock-note").textContent = "This applies to your next new game.";
+}
+
+// With a game clock the engine shares out its own time.
+function drawChoices() { $("think-choice").hidden = chosen("clock") > 0; }
+
+// Settings are fixed once a game starts; this screen only affects the next one.
+function openSetup() {
+  choose(game);
+  $("setup-cancel").hidden = !game.moves.length;
+  $("setup").showModal();
+}
+
+function start(human) {
+  $("setup").close();
+  newGame(human);
 }
 
 // ---------------------------------------------------------------- Leaving and coming back
@@ -197,20 +216,16 @@ const store = {
 };
 
 function save() {
-  const { moves, human, flipped, ended, clock } = game;
+  const { moves, human, flipped, ended, minutes, ms, clock } = game;
   const left = clock && { w: clock.remaining("w"), b: clock.remaining("b") };
-  store.set("game", { moves, human, flipped, ended, left, minutes: chosen("clock"), ms: chosen("ms") });
+  store.set("game", { moves, human, flipped, ended, left, minutes, ms });
 }
 
 function restore() {
   const saved = store.get("game");
   if (!saved?.moves?.length) return false;
-  for (const [name, value] of [["clock", saved.minutes], ["ms", saved.ms]]) {
-    const input = document.querySelector(`input[name=${name}][value="${value}"]`);
-    if (input) input.checked = true;
-  }
-  const { moves, human, flipped, ended } = saved;
-  Object.assign(game, { moves, human, flipped, ended, clock: null });
+  const { moves, human, flipped, ended, minutes, ms } = saved;
+  Object.assign(game, { moves, human, flipped, ended, minutes, ms, clock: null });
   if (saved.left) {
     game.clock = new ChessClock(0);
     game.clock.left = saved.left;
@@ -241,16 +256,6 @@ function resume() {
 // ---------------------------------------------------------------- Phone layout
 
 const phone = matchMedia("(max-width: 700px)");
-
-// Phones keep the new-game choices in a dialog; wider screens show them beside the board.
-function arrange() {
-  $(phone.matches ? "setup-choices" : "choices").append($("clock-choice"), $("think-choice"));
-  if (phone.matches) $("setup-start").append($("new-white"), $("new-black"));
-  else $("controls").prepend($("new-white"), $("new-black"));
-  $("setup").close();
-  showPanel(false);
-  drawClocks();
-}
 
 function showPanel(open) {
   document.body.classList.toggle("panel-shown", open);
@@ -514,8 +519,10 @@ function clearThinking() {
 buildBoard();
 $("board").addEventListener("pointerdown", onPointerDown);
 $("board").addEventListener("keydown", onKeyDown);
-for (const [id, side] of [["new-white", "w"], ["new-black", "b"]]) $(id).onclick = () => { $("setup").close(); newGame(side); };
-$("setup-open").onclick = () => $("setup").showModal();
+$("new-white").onclick = () => start("w");
+$("new-black").onclick = () => start("b");
+$("new-default").onclick = () => { choose(DEFAULTS); start("w"); };
+$("setup-open").onclick = openSetup;
 $("help-open").onclick = () => $("help").showModal();
 $("panel-open").onclick = () => showPanel(!document.body.classList.contains("panel-shown"));
 $("panel-close").onclick = () => showPanel(false);
@@ -523,17 +530,22 @@ $("resign").onclick = resign;
 $("undo").onclick = undo;
 $("flip").onclick = () => { game.flipped = !game.flipped; draw(); };
 $("promotion").addEventListener("keydown", (e) => { if (e.key === "Escape") closePromotion(); });
-for (const input of document.querySelectorAll("input[name=clock]")) input.onchange = chooseClock;
+for (const input of document.querySelectorAll("input[name=clock]")) input.onchange = drawChoices;
 setInterval(() => { if (game.clock?.side) { checkTime(); drawClocks(); } }, 100);
-phone.addEventListener("change", arrange);
+phone.addEventListener("change", () => { showPanel(false); drawClocks(); });
 document.addEventListener("visibilitychange", () => (document.hidden ? pause() : resume()));
 addEventListener("pagehide", save);
-arrange();
-if (!restore()) newGame("w");  // either one starts the worker
+const restored = restore();
+if (!restored) newGame("w");  // either one starts the worker, so it loads behind the first screen
 
 const small = matchMedia("(max-width: 700px), (max-height: 500px) and (pointer: coarse)");
-if (small.matches && !store.get("welcomed")) $("help").showModal();
-$("help").addEventListener("close", () => store.set("welcomed", true));
+const welcome = small.matches && !store.get("welcomed");
+if (welcome) $("help").showModal();
+else if (!restored) openSetup();
+$("help").addEventListener("close", () => {
+  store.set("welcomed", true);
+  if (welcome && !restored && !game.moves.length) openSetup();
+});
 
 // The book is a bonus: the game works before it arrives, or without it.
 fetch("Titans.bin")
