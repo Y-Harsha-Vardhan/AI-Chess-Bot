@@ -31,6 +31,12 @@ drift apart. A unit test checks this on mirrored positions.
   position is quiet, so a piece is not counted as won when it can be taken
   straight back. The side to move may decline every capture, unless it is in
   check; then all its moves are searched.
+- **Null-move pruning:** if a side could pass its turn and still be too well off
+  for the opponent to allow the position, the line is cut short. This fails in
+  zugzwang, where any move loses but passing would hold, so it is not used in
+  check or with fewer than two pieces besides king and pawns.
+- **Late move reductions:** good ordering puts the best move early, so later quiet
+  moves get a shallower search first, and a full one only if they beat alpha.
 - **Hash table:** 2^20 slots of 16 bytes, 16 MB in total, fixed. An entry is kept
   only if it is a deeper result for the same position from the current search.
 - **Move ordering:** hash move, captures (most valuable victim, then least
@@ -62,7 +68,9 @@ plays each opening twice with colours swapped. As a control, the engine scored
 | Redesign against the old engine | 200 | 91.8% | +418 (+355 to +511) |
 | Quiescence search, against the redesign without it | 200 | 92.2% | +430 (+361 to +537) |
 | Skipping captures too small to matter, against searching them all | 200 | 46.0% | −28 (−71 to +15) |
-| Current engine against the old engine | 200 | 98.8% | +759 (+634 to +1200) |
+| Null-move pruning, against the engine without it | 300 | 58.2% | +57 (+21 to +95) |
+| Late move reductions, against the engine without them | 300 | 58.8% | +62 (+27 to +98) |
+| Current engine against the old engine | 200 | 99.0% | +798 (+679 to +1200) |
 | Pawn and file terms together, against none | 200 | 42.2% | −54 (−102 to −8) |
 | Passed pawns only (halved values), against none | 300 | 46.0% | −28 (−65 to +9) |
 | Isolated pawns only, against none | 300 | 45.7% | −30 (−67 to +6) |
@@ -80,6 +88,7 @@ The three single-term tests ran at 30 ms per move, the other matches at 50 ms.
 
 - Quiescence search looks only at captures, so quiet threats just past the search
   depth are still missed.
-- No null-move pruning, late-move reductions or aspiration windows.
+- Late move reductions can delay finding a quiet winning move by a ply or two.
+- No aspiration windows or principal variation search.
 - The profile numbers were chosen by hand, not tuned on data.
 - A search cannot be interrupted: UCI `stop` is ignored until it finishes.

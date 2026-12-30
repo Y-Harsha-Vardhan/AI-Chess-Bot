@@ -8,7 +8,7 @@ and reproducible test results.
 
 | File | Purpose | Lines |
 |---|---|---|
-| `engine/engine.cpp` | Evaluation, hash table, search, opening book, interactive play | ~590 |
+| `engine/engine.cpp` | Evaluation, hash table, search, opening book, interactive play | ~630 |
 | `engine/chess.hpp` | Disservin chess-library v0.6.51 — magic-bitboard movegen, FEN, Zobrist, UCI helpers | 4,426 |
 | `engine/engine_uci.cpp` | Minimal UCI wrapper for puzzle testing, benchmarking and Lichess bridging | ~140 |
 | `engine/book_probe.cpp` | Standalone Polyglot book sanity check | ~40 |
@@ -57,19 +57,19 @@ From `evaluate` and `evaluate_side` in `engine/engine.cpp`:
   search. An unfinished depth is discarded.
 - **Quiescence search** (`quiesce`): captures, and all replies to check, are played
   out beyond the depth limit.
+- **Null-move pruning** and **late move reductions** (in `negamax`).
 - **Transposition table** (`HashTable`): 16 MB, exact/lower/upper bounds.
 - **Move ordering** (`score_moves`): hash move, MVV-LVA captures, two killer moves
   per ply, then the rest.
 - **Mate-distance scoring**, adjusted when stored in the table.
 - **Draw detection**: repetition, 50-move rule, insufficient material.
 
-Not implemented: null-move pruning, late-move reductions,
-aspiration windows, futility pruning.
+Not implemented: aspiration windows, principal variation search, futility pruning.
 
 ### Strength against the previous version
 
 `python3 tests/selfplay.py NEW OLD --games 200 --movetime 50 --seed 7`:
-196 wins, 3 draws, 1 loss (98.8%, at least +600 Elo). OLD is commit `cf38ca2`.
+196 wins, 4 draws, 0 losses (99.0%, at least +650 Elo). OLD is commit `cf38ca2`.
 This compares two versions of Strategos. It is not a Lichess or FIDE rating.
 
 ---

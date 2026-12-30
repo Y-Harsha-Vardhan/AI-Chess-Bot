@@ -343,8 +343,17 @@ class Searcher {
         Move best_move = moves[0];
         for (int i = 0; i < moves.size(); i++) {
             const Move move = take_best(moves, i);
+            // Late move reduction: good ordering puts the best move early, so late
+            // quiet moves get a shallower look first. Any that beats alpha anyway
+            // is searched again at full depth.
+            const bool quiet = move.score() == 0 && move.typeOf() != Move::PROMOTION;
             board.makeMove(move);
-            const int score = -negamax(board, -beta, -alpha, depth - 1, ply + 1);
+            int score = alpha + 1;
+            if (quiet && i >= LATE_MOVE && depth >= LATE_MOVE_DEPTH && !in_check && !board.inCheck()) {
+                const int reduction = i >= VERY_LATE_MOVE && depth > LATE_MOVE_DEPTH ? 2 : 1;
+                score = -negamax(board, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
+            }
+            if (score > alpha) score = -negamax(board, -beta, -alpha, depth - 1, ply + 1);
             board.unmakeMove(move);
             if (stopped_) return 0;  // unfinished: must not reach the hash table
 
@@ -416,6 +425,9 @@ class Searcher {
 
     static constexpr int NULL_MOVE_DEPTH = 3;
     static constexpr int NULL_MOVE_REDUCTION = 2;
+    static constexpr int LATE_MOVE = 4;        // moves searched normally before reducing
+    static constexpr int VERY_LATE_MOVE = 12;  // from here on, reduce by two
+    static constexpr int LATE_MOVE_DEPTH = 3;
 
     HashTable hash_;
     std::array<std::array<Move, 2>, MAX_PLY + 1> killers_{};
