@@ -64,6 +64,7 @@ web/dist/strategos.js: web/strategos_web.cpp web/build.sh $(wildcard web/*.html 
 	web/build.sh
 
 test-web: web $(ENGINE_DIR)/engine_uci
+	node tests/test_clock.js
 	node tests/test_web.js
 
 test-page: web $(ENGINE_DIR)/engine_uci

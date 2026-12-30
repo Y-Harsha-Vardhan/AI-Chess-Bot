@@ -191,6 +191,69 @@ async function testSpecialMoves(page) {
   await page.yourMove();
 }
 
+async function testClock(page) {
+  await page.yourMove();
+  assert.strictEqual(await page.run("$('clock-top').hidden"), true);
+  await page.click('input[name=clock][value="3"]');
+  await page.yourMove();
+  const times = () => page.run("[game.clock.remaining('w'), game.clock.remaining('b')]");
+  assert.strictEqual(await page.run("$('clock-bottom').innerText.replace(/\\s+/g, ' ')"), "You 3:00");
+  assert.strictEqual(await page.run("$('think-choice').hidden"), true);
+  await sleep(300);
+  assert.deepStrictEqual(await times(), [180000, 180000], "nothing runs before the first move");
+
+  await page.clickMove("a2a3");
+  await page.until("game.moves.length === 2");
+  await page.yourMove();
+  await sleep(300);
+  const [white] = await times();
+  assert(white < 179900 && white > 175000, `player's clock: ${white}`);
+  assert.strictEqual(await page.run("$('undo').disabled"), true);
+
+  // Out of book the engine pays for its own thinking: about 1/30 of 90 seconds.
+  await page.setUp("a2a3 h7h5 h2h4 a7a6 b2b3 h8h6", "w");
+  await page.run("game.clock.left.b = 90000");
+  await page.clickMove("e2e4");
+  await page.until("game.moves.length === 8");
+  const spent = 90000 - (await times())[1];
+  assert(spent > 500 && spent < 3600, `engine used ${spent} ms`);
+  await page.shot("clock");
+
+  // Changing the setting mid-game waits for the next game.
+  await page.click('input[name=clock][value="10"]');
+  assert.strictEqual(await page.run("game.moves.length"), 8);
+  assert.match(await page.run("$('clock-note').textContent"), /next new game/);
+
+  // The player's flag falls.
+  await page.yourMove();
+  await page.run("game.clock.left.w = 0; game.clock.since = performance.now()");
+  await page.until("game.timeUp");
+  assert.strictEqual(await statusText(page), "You ran out of time. Strategos wins.");
+  await page.clickMove("d2d4");
+  assert.strictEqual(await page.run("game.moves.length"), 8, "no moves after the flag");
+
+  // The engine's flag falls while it is thinking.
+  await page.click("#new-white");
+  await page.yourMove();
+  assert.deepStrictEqual(await times(), [600000, 600000]);
+  await page.setUp("a2a3 h7h5 h2h4 a7a6 b2b3 h8h6", "w");
+  await page.clickMove("e2e4");
+  await page.until("game.thinking && game.clock.side === 'b'");
+  await page.run("game.clock.left.b = 0");
+  await page.until("game.timeUp");
+  assert.strictEqual(await statusText(page), "Strategos ran out of time. You win!");
+  await sleep(500);
+  assert.strictEqual(await page.run("game.moves.length"), 7);
+
+  // Back to no clock.
+  await page.click('input[name=clock][value="0"]');
+  await page.click("#new-black");
+  await page.until("game.moves.length === 1");
+  await page.yourMove();
+  assert.strictEqual(await page.run("game.clock"), null);
+  assert.strictEqual(await page.run("$('clock-top').hidden"), true);
+}
+
 // The native engine plays the visitor's side, move by move on the real board.
 function nativePlayer() {
   const engine = spawn(path.join(__dirname, "../engine/engine_uci"));
@@ -243,6 +306,11 @@ async function testPhone(page) {
   assert(await page.run("document.documentElement.scrollWidth <= innerWidth"), "page scrolls sideways");
   assert(await page.run("[...document.querySelectorAll('.controls button')].every((b) => b.offsetHeight >= 40)"));
   await page.shot("phone");
+  await page.click('input[name=clock][value="5"]');
+  await page.click("#new-white");
+  await page.yourMove();
+  assert(await page.run("document.documentElement.scrollWidth <= innerWidth"), "timed page scrolls sideways");
+  await page.shot("phone-clock");
 }
 
 (async () => {
@@ -254,7 +322,7 @@ async function testPhone(page) {
   let failed = false;
   // One page at a time: a background tab is throttled and drops input.
   for (const [name, size, test] of [
-    ["controls", desktop, testControls], ["special moves", desktop, testSpecialMoves], ["phone", phone, testPhone],
+    ["controls", desktop, testControls], ["special moves", desktop, testSpecialMoves], ["game clock", desktop, testClock], ["phone", phone, testPhone],
     ["full game as White", desktop, (p) => testFullGame(p, "w")], ["full game as Black", desktop, (p) => testFullGame(p, "b")]]) {
     const page = await openPage(port, url, size);
     try {
@@ -268,7 +336,11 @@ async function testPhone(page) {
     await page.send("Page.close").catch(() => {});
   }
   chrome.removeAllListeners("exit");
-  chrome.on("exit", () => { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); process.exit(failed ? 1 : 0); });
+  chrome.on("exit", async () => {
+    await sleep(500);  // Chrome's helpers may still be writing to the profile
+    try { fs.rmSync(profile, { recursive: true, force: true }); } catch { console.log(`left behind: ${profile}`); }
+    process.exit(failed ? 1 : 0);
+  });
   chrome.kill();
   server.close();
 })();

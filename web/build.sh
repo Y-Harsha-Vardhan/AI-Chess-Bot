@@ -9,4 +9,4 @@ em++ -std=c++17 -O3 -DNDEBUG strategos_web.cpp -o dist/strategos.js \
     -sMODULARIZE -sEXPORT_NAME=createStrategos -sENVIRONMENT=worker,node \
     -sSTACK_SIZE=1MB -sINITIAL_MEMORY=32MB -sALLOW_MEMORY_GROWTH \
     -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=cwrap,HEAPU8
-cp index.html style.css app.js worker.js ../engine/Titans.bin dist/
+cp index.html style.css app.js clock.js worker.js ../engine/Titans.bin dist/

@@ -29,11 +29,14 @@
         <p id="status" role="status">Loading the engine…</p>
       </div>
 
+      <div class="clock" id="clock-top" hidden><span></span><time role="timer"></time></div>
       <div class="table">
         <div id="bar" role="img" aria-label="Evaluation: even"><div id="bar-white"></div></div>
         <div id="board" role="group" aria-label="Chess board"></div>
         <div id="promotion" role="dialog" aria-label="Promote to" hidden></div>
       </div>
+
+      <div class="clock" id="clock-bottom" hidden><span></span><time role="timer"></time></div>
 
       <div class="controls">
         <button type="button" id="new-white">New game as White</button>
@@ -44,7 +47,16 @@
     </section>
 
     <aside>
-      <fieldset class="time">
+      <fieldset class="choice" id="clock-choice">
+        <legend>Game clock</legend>
+        <label><input type="radio" name="clock" value="0" checked><span>None</span></label>
+        <label><input type="radio" name="clock" value="3"><span>3 min</span></label>
+        <label><input type="radio" name="clock" value="5"><span>5 min</span></label>
+        <label><input type="radio" name="clock" value="10"><span>10 min</span></label>
+        <p id="clock-note" class="note" role="status"></p>
+      </fieldset>
+
+      <fieldset class="choice" id="think-choice">
         <legend>Thinking time</legend>
         <label><input type="radio" name="ms" value="500"><span>0.5 s</span></label>
         <label><input type="radio" name="ms" value="1500" checked><span>1.5 s</span></label>
@@ -69,6 +81,7 @@
       </section>
     </aside>
   </main>
+  <script src="clock.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
