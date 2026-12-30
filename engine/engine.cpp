@@ -296,7 +296,7 @@ class Searcher {
         line_length_[ply] = line_length_[ply + 1] + 1;
     }
 
-    int negamax(Board &board, int alpha, int beta, int depth, int ply) {
+    int negamax(Board &board, int alpha, int beta, int depth, int ply, bool may_pass = true) {
         line_length_[ply] = 0;
         if (ply > 0 && board.isRepetition(1)) return 0;
         if (depth == 0 && !board.isHalfMoveDraw()) return quiesce(board, alpha, beta, ply);
@@ -305,7 +305,8 @@ class Searcher {
 
         Movelist moves;
         chess::movegen::legalmoves(moves, board);
-        if (moves.empty()) return board.inCheck() ? -MATE + ply : 0;
+        const bool in_check = board.inCheck();
+        if (moves.empty()) return in_check ? -MATE + ply : 0;
         if (ply > 0 && board.isHalfMoveDraw()) return 0;
 
         const std::uint64_t key = board.hash();
@@ -322,6 +323,20 @@ class Searcher {
             }
         }
         const int searched_beta = beta;
+
+        // Null move: if we could pass and still be too good for the opponent to
+        // allow this position, a real move will be too. Not when in check, not
+        // twice in a row, and not with fewer than two pieces besides king and
+        // pawns: that is where zugzwang lives, and passing would beat any move.
+        if (may_pass && ply > 0 && !in_check && depth >= NULL_MOVE_DEPTH && beta < MATE_ZONE &&
+            piece_count(board, board.sideToMove()) >= 2 && evaluate(board) >= beta) {
+            const int reduced = std::max(0, depth - 1 - NULL_MOVE_REDUCTION);
+            board.makeNullMove();
+            const int score = -negamax(board, -beta, -beta + 1, reduced, ply + 1, false);
+            board.unmakeNullMove();
+            if (stopped_) return 0;
+            if (score >= beta) return score > MATE_ZONE ? beta : score;  // a mate after passing is not proof
+        }
 
         score_moves(board, moves, hash_move, ply);
         int best_score = -INFINITE;
@@ -393,6 +408,14 @@ class Searcher {
         }
         return best_score;
     }
+
+    // Pieces other than king and pawns.
+    static int piece_count(const Board &board, Color side) {
+        return board.us(side).count() - board.pieces(PieceType::PAWN, side).count() - 1;
+    }
+
+    static constexpr int NULL_MOVE_DEPTH = 3;
+    static constexpr int NULL_MOVE_REDUCTION = 2;
 
     HashTable hash_;
     std::array<std::array<Move, 2>, MAX_PLY + 1> killers_{};

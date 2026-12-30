@@ -67,6 +67,16 @@ static void search_sees_recaptures() {
     CHECK(mate_in(search("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", 1).score) == 1);
 }
 
+static void null_move_respects_zugzwang() {
+    // After 1.Ra6 any Black move allows mate, but passing would hold.
+    // Late move reductions may delay finding it by a ply or two, never for good.
+    for (int depth = 5; depth <= 9; depth++) {
+        const SearchResult r = search("kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1", depth);
+        CHECK(chess::uci::moveToUci(r.best) == "a1a6");
+        CHECK(mate_in(r.score) == 2);
+    }
+}
+
 static void line_is_legal() {
     const char *fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1";
     const SearchResult r = search(fen, 5);
@@ -145,6 +155,7 @@ int main(int argc, char **argv) {
     search_handles_game_endings();
     repetition_uses_game_history();
     search_sees_recaptures();
+    null_move_respects_zugzwang();
     line_is_legal();
     search_is_repeatable_and_on_time();
     book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");
