@@ -4,6 +4,7 @@ engine/engine_uci
 engine/book_probe
 engine/*.o
 build/
+web/dist/
 
 # macOS
 .DS_Store

@@ -10,7 +10,7 @@ BINS := $(ENGINE_DIR)/engine $(ENGINE_DIR)/engine_uci $(ENGINE_DIR)/book_probe
 BASELINE ?= cf38ca2
 GAMES    ?= 60
 
-.PHONY: all clean test check sanitize bench selfplay book
+.PHONY: all clean test check sanitize bench selfplay book web test-web
 
 all: $(BINS)
 
@@ -57,3 +57,11 @@ book: $(ENGINE_DIR)/book_probe
 clean:
 	rm -f $(BINS)
 	rm -rf $(BUILD_DIR)
+
+web: web/dist/strategos.js
+
+web/dist/strategos.js: web/strategos_web.cpp web/build.sh $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+	web/build.sh
+
+test-web: web $(ENGINE_DIR)/engine_uci
+	node tests/test_web.js
