@@ -1,0 +1,6 @@
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+bench depth 8 nodes 4482508 nps 6590698
+bench depth 8 nodes 4482508 nps 6593557
+bench depth 8 nodes 4482508 nps 6528860
+bench depth 8 nodes 4482508 nps 6584114
+bench depth 8 nodes 4482508 nps 6603788
