@@ -173,8 +173,6 @@ A ready-to-edit lichess-bot config lives in
 ## Honest gaps
 
 - **No aspiration windows or principal variation search.**
-- **It can run out of time in very long games with no increment.** Its one Lichess loss
-  was on time, after 130 moves.
 - In UCI mode the engine does not consult the Polyglot book itself;
   lichess-bot is configured to supply book moves directly from
   `Titans.bin`.

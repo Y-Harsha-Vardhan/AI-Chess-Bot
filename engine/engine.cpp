@@ -182,13 +182,14 @@ struct Limits {
 };
 
 // Splits a game clock into limits for one move: an even share over the moves to
-// go (30 if unknown) plus most of the increment. Each depth takes a few times
+// go (40 if unknown) plus most of the increment. Each depth takes a few times
 // longer than the last, so one started late in the share would rarely finish;
 // that time is saved. One started in time may run to three times the share to finish.
-// `overhead_ms` is lost to the connection on every move.
+// `overhead_ms` is lost to the connection on every move, so once the share is hardly
+// more than that, moves are almost instant: a long game must not end on time.
 inline Limits limits_from_clock(int time_ms, int inc_ms = 0, int moves_to_go = 0, int overhead_ms = 0) {
-    const int even = time_ms / (moves_to_go > 0 ? moves_to_go : 30) + inc_ms * 8 / 10;
-    const int share = std::max(even / 3, even - overhead_ms);
+    const int even = time_ms / (moves_to_go > 0 ? moves_to_go : 40) + inc_ms * 8 / 10;
+    const int share = std::max(even / 10, even - overhead_ms);
     const int most = std::max(1, std::min(share * 3, (time_ms - overhead_ms) / 2));
     return {MAX_DEPTH, most, std::max(1, std::min(share * 6 / 10, most))};
 }

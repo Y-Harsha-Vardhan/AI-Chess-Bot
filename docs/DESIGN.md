@@ -27,7 +27,8 @@ drift apart. A unit test checks this on mirrored positions.
 - **Time limit:** the clock is read every 1,024 positions. When time runs out the
   unfinished depth is thrown away and the last finished depth's move is played.
   Depth 1 always finishes, so there is always a move.
-- **Game clock:** a move's share is 1/30 of the time left. No new depth starts once
+- **Game clock:** a move's share is 1/40 of the time left, less what the
+  connection costs per move (`Move Overhead`). No new depth starts once
   60% of the share is gone, since it would rarely finish, but a depth already under
   way may run to three times the share. No move may use more than half the clock.
 - **Quiescence search:** at depth 0 the search keeps playing captures until the
@@ -88,6 +89,7 @@ plays each opening twice with colours swapped. As a control, the engine scored
 | Isolated pawns only, against none | 300 | 45.7% | −30 (−67 to +6) |
 | Open files only, against none | 300 | 45.8% | −29 (−67 to +8) |
 | Game clock rule, against an even split cut off mid-depth | 200 | 67.0% | +123 (+81 to +169) |
+| Planning for 40 more moves and the network delay, against 30 and no delay | 400 | 54.9% | +34 (+4 to +64) |
 
 So passed-pawn, isolated-pawn and open-file terms were written, tested and
 removed. Those tests predate quiescence search, so the terms may be worth
@@ -96,9 +98,15 @@ retrying. Skipping small captures was removed for the same reason: it did not wi
 Near 100% the Elo figure is very uncertain; read it as "far stronger".
 
 The three single-term tests ran at 30 ms per move, the other matches at 50 ms,
-except the game clock match, which gave each side 10 seconds for the whole game.
+except the two game clock matches, which gave each side 10 seconds for the whole game.
 Limits of four and five times the share did no better than three (47.1% and 49.0%
 over 240 games each).
+
+The last row followed a Lichess game lost on time after 130 moves. Both sides had 10
+seconds and lost 4 ms a move, the same proportion as 0.24 s in a 10-minute game
+(`--clock 10 --lag 4 --old-overhead 0`). The old rule lost 16 of the 400 games on time,
+the new one none. In a first round of 200 games each, planning for 30, 40 and 50 moves
+scored 50.5%, 53.8% and 46.2%; 40 was then replayed on the new openings shown here.
 
 Against Stockfish 17.1 held to a set strength (`UCI_Elo`), 60 games each at 30
 seconds per side on a laptop:

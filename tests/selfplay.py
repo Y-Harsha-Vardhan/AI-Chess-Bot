@@ -7,6 +7,10 @@ fixed by --seed, which makes a match easy to repeat.
 
     python3 tests/selfplay.py NEW OLD --games 200 --movetime 50
     python3 tests/selfplay.py NEW OLD --games 200 --clock 10
+    python3 tests/selfplay.py NEW OLD --games 200 --clock 10 --lag 4 --old-overhead 0
+
+--lag takes extra time off the clock on every move, as a network does. Lichess costs
+about 200 ms a move in a 10-minute game, which is 4 ms in a 10-second one.
 """
 
 import argparse
@@ -22,7 +26,7 @@ import chess.polyglot
 
 BOOK = Path(__file__).resolve().parent.parent / "engine" / "Titans.bin"
 OPENING_PLIES = 8
-MAX_PLIES = 240  # adjudicated as a draw
+MAX_PLIES = 500  # adjudicated as a draw
 
 
 def random_opening(rng):
@@ -36,11 +40,13 @@ def random_opening(rng):
     return board
 
 
-def play_game(new_path, old_path, opening, new_is_white, movetime, seconds):
+def play_game(new_path, old_path, opening, new_is_white, movetime, seconds, lag=0, overheads=None):
     """Returns (points for NEW, {name: (total seconds, slowest move, moves)})."""
     board = opening.copy()
     engines = {"new": chess.engine.SimpleEngine.popen_uci(new_path, timeout=30),
                "old": chess.engine.SimpleEngine.popen_uci(old_path, timeout=30)}
+    for name, ms in (overheads or {}).items():
+        engines[name].configure({"Move Overhead": ms})
     left = {"new": seconds, "old": seconds}
     clock = {"new": [0.0, 0.0, 0], "old": [0.0, 0.0, 0]}
     try:
@@ -54,7 +60,7 @@ def play_game(new_path, old_path, opening, new_is_white, movetime, seconds):
                 limit = chess.engine.Limit(time=movetime / 1000)
             move = engines[name].play(board, limit).move
             spent = time.perf_counter() - start
-            left[name] -= spent
+            left[name] -= spent + lag / 1000
             if seconds and left[name] < 0:
                 clock[name].append("flag")
                 return (0.0 if name == "new" else 1.0), clock
@@ -83,9 +89,15 @@ def main():
     parser.add_argument("--games", type=int, default=200)
     parser.add_argument("--movetime", type=int, default=50, help="milliseconds per move")
     parser.add_argument("--clock", type=float, default=0, help="seconds per side for the whole game, instead of --movetime")
+    parser.add_argument("--lag", type=int, default=0, help="milliseconds lost to the network on every move, with --clock")
+    parser.add_argument("--old-overhead", type=int, help="Move Overhead given to OLD; NEW is always told the lag")
     parser.add_argument("--workers", type=int, default=8, help="games at once; keep below the core count")
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
+
+    overheads = None
+    if args.lag:
+        overheads = {"new": args.lag, "old": args.lag if args.old_overhead is None else args.old_overhead}
 
     rng = random.Random(args.seed)
     jobs = []
@@ -95,7 +107,7 @@ def main():
 
     with ThreadPoolExecutor(args.workers) as pool:
         results = list(pool.map(
-            lambda job: play_game(args.new, args.old, job[0], job[1], args.movetime, args.clock), jobs))
+            lambda job: play_game(args.new, args.old, job[0], job[1], args.movetime, args.clock, args.lag, overheads), jobs))
 
     points = [r[0] for r in results]
     n = len(points)

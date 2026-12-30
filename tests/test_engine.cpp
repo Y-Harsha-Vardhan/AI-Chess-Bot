@@ -117,6 +117,10 @@ static void clock_is_shared_sensibly() {
             }
         }
     }
+    // A long game with no increment, on a connection that costs 200 ms a move.
+    int left = 600000;
+    for (int move = 0; move < 130; move++) left -= limits_from_clock(left, 0, 0, 200).movetime_ms / 2 + 200;
+    CHECK(left > 0);
     // More time on the clock means more time for the move.
     CHECK(limits_from_clock(600000).movetime_ms > limits_from_clock(60000).movetime_ms);
 }
