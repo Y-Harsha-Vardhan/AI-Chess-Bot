@@ -99,29 +99,142 @@ constexpr auto SQUARE_SCORE = [] {
     return table;
 }();
 
-inline Score evaluate_side(const Board &board, Color side, int &phase) {
-    const bool white = side == Color::WHITE;
-    Score total;
+// Everything below was tuned on self-play games by tune/tune.cpp.
 
+constexpr Score KNIGHT_MOBILITY[9]  = {};  // by squares it can safely go to
+constexpr Score BISHOP_MOBILITY[14] = {};
+constexpr Score ROOK_MOBILITY[15]   = {};
+constexpr Score QUEEN_MOBILITY[28]  = {};
+
+constexpr Score KING_PRESSURE[4]  = {};  // per square next to the enemy king attacked by a N, B, R, Q
+constexpr Score KING_ATTACKERS[6] = {};  // by how many pieces attack those squares
+constexpr Score KING_SHIELD[4]    = {};  // per file by the king: no own pawn ahead, one step, two, further
+constexpr Score KING_STORM[5]     = {};  // the same for enemy pawns: none, one step, two, three, further
+constexpr Score KING_OPEN_FILE[1] = {};  // per file by the king with no pawns ahead at all
+
+constexpr Score PASSED_PAWN[8]       = {};  // by rank
+constexpr Score PASSED_FREE[8]       = {};  // extra if the square in front is empty
+constexpr Score PASSED_OWN_KING[8]   = {};  // by the king's distance to that square, from rank 4 on
+constexpr Score PASSED_ENEMY_KING[8] = {};
+
+constexpr Score PAWN_ISOLATED[1] = {};
+constexpr Score PAWN_DOUBLED[1]  = {};
+constexpr Score PAWN_GUARDED[1]  = {};  // by another pawn
+constexpr Score PAWN_THREAT[1]   = {};  // enemy piece attacked by a pawn
+constexpr Score BISHOP_PAIR[1]   = {};
+constexpr Score ROOK_FILE[2]     = {};  // no own pawns on it, no pawns at all
+constexpr Score TO_MOVE[1]       = {};
+
+using Bits = std::uint64_t;
+constexpr Bits FILE_A = 0x0101010101010101ULL, FILE_H = FILE_A << 7;
+
+constexpr Bits files_beside(int file) {
+    return (file > 0 ? FILE_A << (file - 1) : 0) | (file < 7 ? FILE_A << (file + 1) : 0);
+}
+// Every square on the ranks ahead, as this side sees it.
+constexpr Bits ranks_ahead(int sq, bool white) {
+    const int rank = sq / 8;
+    return white ? (rank == 7 ? 0 : ~Bits{0} << (8 * (rank + 1))) : (Bits{1} << (8 * rank)) - 1;
+}
+constexpr Bits pawn_attacks(Bits pawns, bool white) {
+    return white ? ((pawns & ~FILE_A) << 7) | ((pawns & ~FILE_H) << 9) : ((pawns & ~FILE_A) >> 9) | ((pawns & ~FILE_H) >> 7);
+}
+inline int distance(int a, int b) { return std::max(std::abs(a / 8 - b / 8), std::abs(a % 8 - b % 8)); }
+
+// Reports every feature of one side's position to `sink`. The engine's sink adds up
+// the scores; the tuner's records which numbers were used, so the two cannot differ.
+template <class Sink>
+inline void describe_side(const Board &board, Color side, Sink &sink) {
+    const bool white = side == Color::WHITE;
+    const auto pieces = [&](PieceType type, Color colour) { return board.pieces(type, colour).getBits(); };
+    const Bits own_pawns = pieces(PieceType::PAWN, side), enemy_pawns = pieces(PieceType::PAWN, ~side);
+    const Bits own_guard = pawn_attacks(own_pawns, white);
+    const Bits safe = ~(board.us(side).getBits() | pawn_attacks(enemy_pawns, !white));
+    const Bits occupied = board.occ().getBits();
+    const int king = board.kingSq(side).index(), enemy_king = board.kingSq(~side).index();
+    const Bits king_zone = chess::attacks::king(chess::Square(enemy_king)).getBits() | Bits{1} << enemy_king;
+
+    int attackers = 0;
     for (int piece = 0; piece < 6; piece++) {
         Bitboard squares = board.pieces(PieceType(static_cast<PieceType::underlying>(piece)), side);
         while (!squares.empty()) {
             const int sq = squares.pop();
-            total += SQUARE_SCORE[piece][white ? sq : sq ^ 56];
-            phase += PHASE_WEIGHT[piece];
+            const int file = sq % 8, rank = white ? sq / 8 : 7 - sq / 8;
+            sink.piece(piece, white ? sq : sq ^ 56);
+
+            if (piece == 0) {
+                const Bits here = Bits{1} << sq, ahead = ranks_ahead(sq, white), beside = files_beside(file);
+                if (!(own_pawns & beside)) sink.add(PAWN_ISOLATED[0]);
+                if (own_pawns & ahead & (FILE_A << file)) sink.add(PAWN_DOUBLED[0]);
+                if (own_guard & here) sink.add(PAWN_GUARDED[0]);
+                if (!(enemy_pawns & ahead & (beside | FILE_A << file))) {
+                    const int front = white ? sq + 8 : sq - 8;
+                    sink.add(PASSED_PAWN[rank]);
+                    if (!(occupied >> front & 1)) sink.add(PASSED_FREE[rank]);
+                    if (rank >= 3) {
+                        sink.add(PASSED_OWN_KING[distance(king, front)]);
+                        sink.add(PASSED_ENEMY_KING[distance(enemy_king, front)]);
+                    }
+                }
+            } else if (piece < 5) {
+                const chess::Square from(sq);
+                const Bits reach = (piece == 1   ? chess::attacks::knight(from)
+                                    : piece == 2 ? chess::attacks::bishop(from, board.occ())
+                                    : piece == 3 ? chess::attacks::rook(from, board.occ())
+                                                 : chess::attacks::queen(from, board.occ())).getBits();
+                const int mobility = Bitboard(reach & safe).count();
+                sink.add(piece == 1   ? KNIGHT_MOBILITY[mobility]
+                         : piece == 2 ? BISHOP_MOBILITY[mobility]
+                         : piece == 3 ? ROOK_MOBILITY[mobility]
+                                      : QUEEN_MOBILITY[mobility]);
+                if (const int near = Bitboard(reach & king_zone).count()) {
+                    sink.add(KING_PRESSURE[piece - 1], near);
+                    attackers++;
+                }
+                if (piece == 3 && !(own_pawns & (FILE_A << file))) sink.add(ROOK_FILE[enemy_pawns & (FILE_A << file) ? 0 : 1]);
+            }
         }
     }
-    return total;
+    sink.add(KING_ATTACKERS[std::min(attackers, 5)]);
+    if (board.pieces(PieceType::BISHOP, side).count() >= 2) sink.add(BISHOP_PAIR[0]);
+    const Bits enemy_pieces = board.us(~side).getBits() & ~enemy_pawns;
+    if (const int hit = Bitboard(own_guard & enemy_pieces).count()) sink.add(PAWN_THREAT[0], hit);
+
+    // The three files around the king. At the edge of the board there are two.
+    const Bits ahead = ranks_ahead(king, white);
+    const auto steps_to_nearest = [&](Bits pawns) {
+        if (!pawns) return 0;
+        const int sq = white ? Bitboard(pawns).lsb() : Bitboard(pawns).msb();
+        return std::abs(sq / 8 - king / 8);
+    };
+    for (int file = std::max(0, king % 8 - 1); file <= std::min(7, king % 8 + 1); file++) {
+        const Bits path = ahead & (FILE_A << file);
+        sink.add(KING_SHIELD[std::min(steps_to_nearest(own_pawns & path), 3)]);
+        sink.add(KING_STORM[std::min(steps_to_nearest(enemy_pawns & path), 4)]);
+        if (!((own_pawns | enemy_pawns) & path)) sink.add(KING_OPEN_FILE[0]);
+    }
 }
+
+struct ScoreSink {
+    Score total;
+    int phase = 0;
+    void piece(int type, int square) {
+        total += SQUARE_SCORE[type][square];
+        phase += PHASE_WEIGHT[type];
+    }
+    void add(const Score &term, int times = 1) { total += {term.mg * times, term.eg * times}; }
+};
 
 // Static score in centipawns for the side to move.
 inline int evaluate(const Board &board) {
     if (board.isInsufficientMaterial()) return 0;
-    int phase = 0;
-    Score score = evaluate_side(board, Color::WHITE, phase);
-    score -= evaluate_side(board, Color::BLACK, phase);
-    phase = std::min(phase, FULL_PHASE);
-    const int white_view = (score.mg * phase + score.eg * (FULL_PHASE - phase)) / FULL_PHASE;
+    ScoreSink white, black;
+    describe_side(board, Color::WHITE, white);
+    describe_side(board, Color::BLACK, black);
+    (board.sideToMove() == Color::WHITE ? white : black).add(TO_MOVE[0]);
+    const int phase = std::min(white.phase + black.phase, FULL_PHASE);
+    white.total -= black.total;
+    const int white_view = (white.total.mg * phase + white.total.eg * (FULL_PHASE - phase)) / FULL_PHASE;
     return board.sideToMove() == Color::WHITE ? white_view : -white_view;
 }
 

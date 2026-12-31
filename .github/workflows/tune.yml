@@ -1,0 +1,45 @@
+# Tunes the evaluation on the positions saved by the "Tuning positions" run whose id
+# is in tune/positions_run.txt. The numbers found are kept as weights.txt;
+# tune/apply.py puts them into the engine.
+
+name: Tune evaluation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["gen-*"]
+    paths: [tune/tune.cpp, tune/positions_run.txt, .github/workflows/tune.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Read which positions to use
+        id: data
+        run: echo "run=$(grep -oE '^[0-9]+$' tune/positions_run.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v7
+        with:
+          name: positions
+          run-id: ${{ steps.data.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Tune
+        run: |
+          set -o pipefail
+          gunzip positions.txt.gz
+          g++ -std=c++17 -O2 -pthread tune/tune.cpp -o tuner
+          ./tuner positions.txt 1500 2> >(tee log.txt >&2) > weights.txt
+          { echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weights
+          path: |
+            weights.txt
+            log.txt
