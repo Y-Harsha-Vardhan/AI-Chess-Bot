@@ -21,7 +21,8 @@ def plan():
     for m, match in enumerate(PLAN["matches"]):
         for part in range(match["machines"]):
             jobs.append({"id": f"{m}-{part}", "new": match["new"], "old": match["old"],
-                         "games": PLAN["games_per_machine"], "movetime": PLAN["movetime"],
+                         "games": match.get("games", PLAN["games_per_machine"]),
+                         "movetime": match.get("movetime", PLAN["movetime"]),
                          "seed": PLAN["seed"] + len(jobs)})
     return jobs
 
