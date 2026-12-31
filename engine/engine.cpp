@@ -1,5 +1,3 @@
-#include <cmath>
-#include <cstring>
 // Strategos: a small alpha-beta chess engine.
 //
 //   1. Evaluation     material + square profiles, tapered by phase
@@ -213,59 +211,51 @@ inline int mate_in(int score) {
     return 0;
 }
 
-// Generation 2 search ideas, one bit each, so self-play can switch any of them off.
-// Temporary: the ones that win games stay and the switches go.
-#ifndef SEARCH_IDEAS
-#define SEARCH_IDEAS 1023
-#endif
-constexpr bool PVS     = SEARCH_IDEAS & 1;    // search later moves with a null window first
-constexpr bool HIST    = SEARCH_IDEAS & 2;    // order quiet moves by how often they caused cutoffs
-constexpr bool SEEQ    = SEARCH_IDEAS & 4;    // skip captures that lose material
-constexpr bool LMRLOG  = SEARCH_IDEAS & 8;    // deeper reductions for later moves
-constexpr bool PRUNE   = SEARCH_IDEAS & 16;   // drop hopeless moves near the horizon
-constexpr bool CHKEXT  = SEARCH_IDEAS & 32;   // look one ply deeper after a check
-constexpr bool ASP     = SEARCH_IDEAS & 64;   // start each depth near the last score
-constexpr bool PARTIAL = SEARCH_IDEAS & 128;  // use an unfinished depth's best move
-constexpr bool NULLDYN = SEARCH_IDEAS & 256;  // skip more depth after a null move
-constexpr bool QTT     = SEARCH_IDEAS & 512;  // use the hash table in quiescence
-
-// Does this capture lose material once every recapture on the square is played?
+// True if a capture loses material once both sides have made every sensible
+// recapture on that square, each with its least valuable piece first.
 inline bool loses_material(const Board &board, Move move) {
-    static constexpr int V[7] = {100, 320, 330, 500, 900, 20000, 0};
+    static constexpr int VALUE[6] = {100, 320, 330, 500, 900, 20000};
     if (move.typeOf() != Move::NORMAL) return false;
-    int attacker = int(board.at<PieceType>(move.from()));
+    int on_square = int(board.at<PieceType>(move.from()));  // the piece that can be taken next
     const int victim = int(board.at<PieceType>(move.to()));
-    if (V[attacker] <= V[victim]) return false;
+    if (VALUE[on_square] <= VALUE[victim]) return false;
+
     const chess::Square to = move.to();
-    Bitboard occ = board.occ() ^ Bitboard::fromSquare(move.from());
-    const Bitboard diag = board.pieces(PieceType::BISHOP) | board.pieces(PieceType::QUEEN);
-    const Bitboard line = board.pieces(PieceType::ROOK) | board.pieces(PieceType::QUEEN);
+    const Bitboard diagonal = board.pieces(PieceType::BISHOP) | board.pieces(PieceType::QUEEN);
+    const Bitboard straight = board.pieces(PieceType::ROOK) | board.pieces(PieceType::QUEEN);
+    const Bitboard steppers =
+        (chess::attacks::pawn(Color::BLACK, to) & board.pieces(PieceType::PAWN, Color::WHITE)) |
+        (chess::attacks::pawn(Color::WHITE, to) & board.pieces(PieceType::PAWN, Color::BLACK)) |
+        (chess::attacks::knight(to) & board.pieces(PieceType::KNIGHT)) |
+        (chess::attacks::king(to) & board.pieces(PieceType::KING));
+    Bitboard occupied = board.occ() ^ Bitboard::fromSquare(move.from());
     Color side = ~board.sideToMove();
-    int gain[34]; int n = 0;
-    gain[0] = V[victim];
+
+    // gain[n] is what the side making capture n has won so far if the exchange stops there.
+    int gain[33];
+    int n = 0;
+    gain[0] = VALUE[victim];
     while (n < 32) {
-        Bitboard all = (chess::attacks::pawn(Color::BLACK, to) & board.pieces(PieceType::PAWN, Color::WHITE)) |
-                       (chess::attacks::pawn(Color::WHITE, to) & board.pieces(PieceType::PAWN, Color::BLACK)) |
-                       (chess::attacks::knight(to) & board.pieces(PieceType::KNIGHT)) |
-                       (chess::attacks::king(to) & board.pieces(PieceType::KING)) |
-                       (chess::attacks::bishop(to, occ) & diag) | (chess::attacks::rook(to, occ) & line);
-        all &= occ;
-        const Bitboard mine = all & board.us(side);
-        if (mine.empty()) break;
+        // Looked up again each time: a piece that has moved may uncover another behind it.
+        const Bitboard attackers = (steppers | (chess::attacks::bishop(to, occupied) & diagonal) |
+                                    (chess::attacks::rook(to, occupied) & straight)) & occupied;
+        const Bitboard own = attackers & board.us(side);
+        if (own.empty()) break;
         int piece = 0;
-        Bitboard from;
-        for (; piece < 6; piece++) {
-            from = mine & board.pieces(PieceType(static_cast<PieceType::underlying>(piece)));
-            if (!from.empty()) break;
-        }
-        if (piece == 5 && !(all & board.us(~side)).empty()) break;  // a king may not recapture into check
+        Bitboard candidates = own & board.pieces(PieceType::PAWN);
+        while (candidates.empty())
+            candidates = own & board.pieces(PieceType(static_cast<PieceType::underlying>(++piece)));
+        const bool king = piece == int(PieceType(PieceType::KING));
+        if (king && !(attackers & board.us(~side)).empty()) break;  // it would step into check
+
         n++;
-        gain[n] = V[attacker] - gain[n - 1];
-        attacker = piece;
-        occ ^= Bitboard::fromSquare(chess::Square(from.lsb()));
+        gain[n] = VALUE[on_square] - gain[n - 1];
+        on_square = piece;
+        occupied ^= Bitboard::fromSquare(chess::Square(candidates.lsb()));
         side = ~side;
     }
-    while (n > 0) { gain[n - 1] = -std::max(-gain[n - 1], gain[n]); n--; }
+    // Work backwards: either side may stop recapturing when going on would cost more.
+    for (; n > 0; n--) gain[n - 1] = -std::max(-gain[n - 1], gain[n]);
     return gain[0] < 0;
 }
 
@@ -275,7 +265,10 @@ class Searcher {
 
     explicit Searcher(int hash_size_log2 = 20) : hash_(hash_size_log2) {}  // 2^20 slots = 16 MB
 
-    void clear() { hash_.clear(); std::memset(history_, 0, sizeof history_); }
+    void clear() {
+        hash_.clear();
+        history_ = {};
+    }
 
     // Deepens one ply at a time until a limit is hit and returns the last
     // completed depth. `report` is called after each completed depth.
@@ -285,27 +278,21 @@ class Searcher {
         nodes_ = 0;
         stopped_ = false;
         killers_ = {};
-        for (auto &a : history_) for (auto &b : a) for (int &h : b) h /= 2;
-        root_best_ = 0;
+        best_so_far_ = 0;
+        for (auto &side : history_)
+            for (auto &from : side)
+                for (int &value : from) value /= 2;  // older games' habits count for less
         hash_.new_search();
 
         SearchResult result;
         const int max_depth = std::clamp(limits.depth, 1, MAX_DEPTH);
         for (int depth = 1; depth <= max_depth; depth++) {
             may_stop_ = depth > 1;  // depth 1 always finishes, so there is always a move
-            int score, margin = 25;
-            int lo = -INFINITE, hi = INFINITE;
-            if (ASP && depth >= 5 && std::abs(result.score) < MATE_ZONE) lo = result.score - margin, hi = result.score + margin;
-            while (true) {
-                score = negamax(board, lo, hi, depth, 0);
-                if (stopped_) break;
-                margin *= 4;
-                if (score <= lo && lo > -INFINITE) lo = margin > 500 ? -INFINITE : score - margin;
-                else if (score >= hi && hi < INFINITE) hi = margin > 500 ? INFINITE : score + margin;
-                else break;
-            }
+            const int score = search_near(board, result.score, depth);
             if (stopped_) {
-                if (PARTIAL && line_length_[0] > 0) {  // the previous best is searched first, so this is it or better
+                // The last depth's best move is searched first, so whatever leads an
+                // unfinished depth is that move or one that beat it.
+                if (line_length_[0] > 0) {
                     result.line.assign(line_[0].begin(), line_[0].begin() + line_length_[0]);
                     result.best = result.line.front();
                 }
@@ -317,7 +304,7 @@ class Searcher {
             result.line.assign(line_[0].begin(), line_[0].begin() + line_length_[0]);
             if (result.line.empty()) break;  // checkmate or stalemate on the board
             result.best = result.line.front();
-            root_best_ = result.best.move();
+            best_so_far_ = result.best.move();
             result.nodes = nodes_;
             result.seconds = elapsed_ms() / 1000.0;
             if (report) report(result);
@@ -352,8 +339,26 @@ class Searcher {
         return score > MATE_ZONE ? score - ply : score < -MATE_ZONE ? score + ply : score;
     }
 
-    // Order: hash move, captures (biggest victim, then smallest attacker),
-    // killers, everything else.
+    // Aspiration window: a score rarely moves far from one depth to the next, and
+    // a narrow window cuts off more. If the score falls outside, widen and repeat.
+    int search_near(Board &board, int expected, int depth) {
+        if (depth < ASPIRATION_DEPTH || std::abs(expected) >= MATE_ZONE)
+            return negamax(board, -INFINITE, INFINITE, depth, 0);
+        int margin = ASPIRATION_MARGIN;
+        int low = expected - margin, high = expected + margin;
+        while (true) {
+            const int score = negamax(board, low, high, depth, 0);
+            if (stopped_) return score;
+            margin *= 4;
+            const bool give_up = margin > ASPIRATION_LIMIT;
+            if (score <= low && low > -INFINITE) low = give_up ? -INFINITE : score - margin;
+            else if (score >= high && high < INFINITE) high = give_up ? INFINITE : score + margin;
+            else return score;
+        }
+    }
+
+    // Order: hash move, captures that do not lose material (biggest victim, then
+    // smallest attacker), killers, quiet moves by history, losing captures.
     void score_moves(const Board &board, Movelist &moves, std::uint16_t hash_move, int ply) const {
         for (Move &move : moves) {
             int order = 0;
@@ -363,12 +368,12 @@ class Searcher {
                 const int victim = move.typeOf() == Move::ENPASSANT ? 0 : int(board.at<PieceType>(move.to()));
                 const int attacker = int(board.at<PieceType>(move.from()));
                 order = 10000 + 10 * victim - attacker;
-                if (SEEQ && loses_material(board, move)) order -= 20000;
+                if (loses_material(board, move)) order -= 20000;
             } else if (move == killers_[ply][0]) {
                 order = 9000;
             } else if (move == killers_[ply][1]) {
                 order = 8000;
-            } else if (HIST) {
+            } else {
                 order = history_[int(board.sideToMove())][move.from().index()][move.to().index()];
             }
             move.setScore(static_cast<std::int16_t>(order));
@@ -383,6 +388,19 @@ class Searcher {
             if (moves[i].score() > moves[best].score()) best = i;
         std::swap(moves[from], moves[best]);
         return moves[from];
+    }
+
+    // History: a quiet move that caused a cutoff is tried earlier from now on, and
+    // the quiet moves tried before it later. The closer a value is to the limit, the
+    // less it still moves, so it always stays below the killers.
+    void learn(const Board &board, const Movelist &moves, int cutoff, int depth) {
+        auto &table = history_[int(board.sideToMove())];
+        const int bonus = std::min(16 * depth * depth, 1200);
+        for (int i = 0; i <= cutoff; i++) {
+            if (board.isCapture(moves[i])) continue;
+            int &value = table[moves[i].from().index()][moves[i].to().index()];
+            value += (i == cutoff ? bonus : -bonus) - value * bonus / HISTORY_LIMIT;
+        }
     }
 
     void extend_line(int ply, Move move) {
@@ -418,18 +436,25 @@ class Searcher {
             }
         }
         const int searched_beta = beta;
-        if (ply == 0 && root_best_) hash_move = root_best_;
-        const bool pv = beta - alpha > 1;
-        const int still = in_check ? 0 : evaluate(board);
-        if (PRUNE && !pv && !in_check && ply > 0 && depth <= 6 && std::abs(beta) < MATE_ZONE && still - 80 * depth >= beta) return still;
+        if (ply == 0 && best_so_far_) hash_move = best_so_far_;
+
+        // With a window one point wide the only question is whether this position beats
+        // alpha, so a guess is allowed. Exact scores are needed only where it is wider.
+        const bool exact = beta - alpha > 1;
+        const int standing = in_check ? 0 : evaluate(board);
+
+        // Reverse futility: so far ahead this close to the horizon that the opponent
+        // would not have allowed the position.
+        if (!exact && !in_check && ply > 0 && depth <= FUTILE_DEPTH && std::abs(beta) < MATE_ZONE &&
+            standing - FUTILE_MARGIN * depth >= beta) return standing;
 
         // Null move: if we could pass and still be too good for the opponent to
         // allow this position, a real move will be too. Not when in check, not
         // twice in a row, and not with fewer than two pieces besides king and
         // pawns: that is where zugzwang lives, and passing would beat any move.
         if (may_pass && ply > 0 && !in_check && depth >= NULL_MOVE_DEPTH && beta < MATE_ZONE &&
-            piece_count(board, board.sideToMove()) >= 2 && still >= beta) {
-            const int reduced = std::max(0, depth - 1 - (NULLDYN ? 3 + depth / 5 : NULL_MOVE_REDUCTION));
+            piece_count(board, board.sideToMove()) >= 2 && standing >= beta) {
+            const int reduced = std::max(0, depth - 1 - NULL_MOVE_REDUCTION);
             board.makeNullMove();
             const int score = -negamax(board, -beta, -beta + 1, reduced, ply + 1, false);
             board.unmakeNullMove();
@@ -447,24 +472,25 @@ class Searcher {
             // is searched again at full depth.
             const bool quiet = !board.isCapture(move) && move.typeOf() != Move::PROMOTION && move.move() != hash_move &&
                                move != killers_[ply][0] && move != killers_[ply][1];
-            const bool hopeless = PRUNE && !pv && !in_check && quiet && depth <= 4 && best_score > -MATE_ZONE &&
+            // Near the horizon, skip quiet moves that come very late or are too far behind
+            // to catch up. Never a check, which might be mate.
+            const bool hopeless = quiet && !exact && !in_check && depth <= SKIP_DEPTH && best_score > -MATE_ZONE &&
                                   std::abs(alpha) < MATE_ZONE &&
-                                  (i >= 4 + depth * depth || still + 100 + 90 * depth <= alpha);
-            const int order = move.score();
+                                  (i >= 4 + depth * depth || standing + 100 + 90 * depth <= alpha);
             board.makeMove(move);
-            if (hopeless && !board.inCheck()) {  // a check may be mate, so it is always searched
+            if (hopeless && !board.inCheck()) {
                 board.unmakeMove(move);
                 continue;
             }
-            const int next = depth - 1 + (CHKEXT && ply > 0 && ply < 48 && board.inCheck() ? 1 : 0);
             int score = alpha + 1;
             if (quiet && i >= LATE_MOVE && depth >= LATE_MOVE_DEPTH && !in_check && !board.inCheck()) {
-                int reduction = i >= VERY_LATE_MOVE && depth > LATE_MOVE_DEPTH ? 2 : 1;
-                if (LMRLOG) reduction = std::clamp(int(0.75 + std::log(depth) * std::log(i) / 2.25) - (pv ? 1 : 0) - order / 4000, 0, depth - 2);
+                const int reduction = i >= VERY_LATE_MOVE && depth > LATE_MOVE_DEPTH ? 2 : 1;
                 score = -negamax(board, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
             }
-            if (PVS && i > 0 && pv && score > alpha) score = -negamax(board, -alpha - 1, -alpha, next, ply + 1);
-            if (score > alpha) score = -negamax(board, -beta, -alpha, next, ply + 1);
+            // Null window: after the first move, only ask whether this one is better. The
+            // exact score is worked out only if it is.
+            if (score > alpha && exact && i > 0) score = -negamax(board, -alpha - 1, -alpha, depth - 1, ply + 1);
+            if (score > alpha) score = -negamax(board, -beta, -alpha, depth - 1, ply + 1);
             board.unmakeMove(move);
             if (stopped_) return 0;  // unfinished: must not reach the hash table
 
@@ -477,16 +503,12 @@ class Searcher {
                 }
             }
             if (alpha >= beta) {
-                if (HIST && !board.isCapture(move)) {
-                    auto &table = history_[int(board.sideToMove())];
-                    const int bonus = std::min(16 * depth * depth, 1200);
-                    auto add = [&](Move m, int b) { int &h = table[m.from().index()][m.to().index()]; h += b - h * std::abs(b) / 7000; };
-                    add(move, bonus);
-                    for (int j = 0; j < i; j++) if (!board.isCapture(moves[j])) add(moves[j], -bonus);
-                }
-                if (!board.isCapture(move) && move != killers_[ply][0]) {
-                    killers_[ply][1] = killers_[ply][0];
-                    killers_[ply][0] = move;
+                if (!board.isCapture(move)) {
+                    learn(board, moves, i, depth);
+                    if (move != killers_[ply][0]) {
+                        killers_[ply][1] = killers_[ply][0];
+                        killers_[ply][0] = move;
+                    }
                 }
                 break;
             }
@@ -511,10 +533,6 @@ class Searcher {
         const bool in_check = board.inCheck();
         int best_score = -INFINITE;
         Movelist moves;
-        if (QTT) if (const HashEntry *e = hash_.find(board.hash())) {
-            const int s = from_hash(e->score, ply);
-            if (e->bound == Bound::Exact || (e->bound == Bound::Lower && s >= beta) || (e->bound == Bound::Upper && s <= alpha)) return s;
-        }
         if (in_check) {
             chess::movegen::legalmoves(moves, board);
             if (moves.empty()) return -MATE + ply;
@@ -528,7 +546,7 @@ class Searcher {
         score_moves(board, moves, 0, ply);
         for (int i = 0; i < moves.size(); i++) {
             const Move move = take_best(moves, i);
-            if (SEEQ && !in_check && move.score() < 0) break;
+            if (!in_check && move.score() < 0) break;  // only losing captures are left
             board.makeMove(move);
             const int score = -quiesce(board, -beta, -alpha, ply + 1);
             board.unmakeMove(move);
@@ -551,13 +569,20 @@ class Searcher {
     static constexpr int LATE_MOVE = 4;        // moves searched normally before reducing
     static constexpr int VERY_LATE_MOVE = 12;  // from here on, reduce by two
     static constexpr int LATE_MOVE_DEPTH = 3;
+    static constexpr int ASPIRATION_DEPTH = 5;
+    static constexpr int ASPIRATION_MARGIN = 25;
+    static constexpr int ASPIRATION_LIMIT = 500;  // past this, search the full range
+    static constexpr int FUTILE_DEPTH = 6;
+    static constexpr int FUTILE_MARGIN = 80;      // centipawns per ply left
+    static constexpr int SKIP_DEPTH = 4;
+    static constexpr int HISTORY_LIMIT = 7000;
 
     HashTable hash_;
     std::array<std::array<Move, 2>, MAX_PLY + 1> killers_{};
-    std::array<std::array<Move, MAX_PLY + 2>, MAX_PLY + 2> line_{};
-    std::array<int, MAX_PLY + 2> line_length_{};
-    int history_[2][64][64] = {};
-    std::uint16_t root_best_ = 0;
+    std::array<std::array<std::array<int, 64>, 64>, 2> history_{};  // side, from, to
+    std::uint16_t best_so_far_ = 0;                                  // best move of the last finished depth
+    std::array<std::array<Move, MAX_DEPTH + 2>, MAX_DEPTH + 2> line_{};
+    std::array<int, MAX_DEPTH + 2> line_length_{};
     Clock::time_point start_;
     int limit_ms_ = 0;
     std::uint64_t nodes_ = 0;
