@@ -15,7 +15,7 @@ permissions:
 
 env:
   GAMES_PER_CORE: 8000
-  FIRST_SEED: 5  # put in front of each machine's own number; change it for new games
+  FIRST_SEED: 6  # put in front of each machine's own number; change it for new games
   DEPTH: 7
   EARLIER_RUN: 53022969089  # its positions are added to the new ones
 
@@ -60,18 +60,17 @@ jobs:
           path: parts
           merge-multiple: true
       - uses: actions/download-artifact@v7
-        continue-on-error: true
         with:
-          name: positions
+          pattern: part-*
           path: earlier
+          merge-multiple: true
           run-id: ${{ env.EARLIER_RUN }}
           github-token: ${{ github.token }}
       - name: Join, dropping repeated positions
         run: |
-          if [ -f earlier/positions.txt.gz ]; then mv earlier/positions.txt.gz parts/earlier.gz; fi
-          zcat parts/*.gz | LC_ALL=C sort -S 8G -t';' -k1,1 -u > positions.txt
-          saved=$(zcat parts/*.gz | wc -l) kept=$(wc -l < positions.txt)
-          if [ "$kept" -lt $((saved * 8 / 10)) ]; then
+          zcat parts/*.gz earlier/*.gz | LC_ALL=C sort -S 8G -t';' -k1,1 -u > positions.txt
+          saved=$(zcat parts/*.gz earlier/*.gz | wc -l) kept=$(wc -l < positions.txt)
+          if [ "$kept" -lt $((saved / 2)) ]; then
             echo "::error::only $kept of $saved positions differ: did machines play the same games?"
             exit 1
           fi

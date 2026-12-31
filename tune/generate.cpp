@@ -17,13 +17,16 @@ constexpr int MAX_PLIES = 400;     // counted as a draw
 constexpr int BALANCED = 150;      // centipawns; openings outside this are thrown away
 constexpr int DECIDED = 1500;      // a score this high for DECIDED_PLIES in a row ends the game
 constexpr int DECIDED_PLIES = 6;
+constexpr int RANDOM_PLIES = 4;
 constexpr int KEEP_ONE_IN = 4;     // neighbouring positions are nearly the same
 
-// A few book moves and two random ones, so that games differ.
+// A few book moves and four random ones. The engine always answers a position the same
+// way, so the same opening means the same game: with two random moves half were repeats,
+// with four only one in fifty.
 Board random_opening(const OpeningBook &book, std::mt19937 &rng) {
     Board board(chess::constants::STARTPOS);
     const int book_plies = 2 + int(rng() % 9);
-    for (int ply = 0; ply < book_plies + 2; ply++) {
+    for (int ply = 0; ply < book_plies + RANDOM_PLIES; ply++) {
         Move move = ply < book_plies ? book.pick(board, rng) : Move(Move::NO_MOVE);
         if (move == Move::NO_MOVE) {
             Movelist moves;
