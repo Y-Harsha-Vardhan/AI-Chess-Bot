@@ -1,0 +1,70 @@
+# Collects tuning data: many machines play fast games with tune/generate.cpp and
+# the calm positions, each with its game's result, are joined into one file.
+
+name: Tuning positions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["gen-*"]
+    paths: [tune/generate.cpp, .github/workflows/positions.yml]
+
+permissions:
+  contents: read
+
+env:
+  GAMES_PER_CORE: 1250
+  DEPTH: 7
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        tens: [0, 1, 2, 3, 4, 5]
+        ones: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Play
+        run: |
+          g++ -std=c++17 -O2 tune/generate.cpp -o generate
+          pids=()
+          for core in 1 2 3 4; do
+            ./generate "$GAMES_PER_CORE" "${{ matrix.tens }}${{ matrix.ones }}$core" "$DEPTH" > "part$core.txt" &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          cat part?.txt | gzip > "${{ matrix.tens }}${{ matrix.ones }}.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.tens }}${{ matrix.ones }}
+          path: ${{ matrix.tens }}${{ matrix.ones }}.gz
+          retention-days: 3
+
+  join:
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: part-*
+          path: parts
+          merge-multiple: true
+      - name: Join, dropping repeated positions
+        run: |
+          zcat parts/*.gz | sort -t';' -k1,1 -u | shuf --random-source=<(yes) > positions.txt
+          { echo "positions: $(wc -l < positions.txt)"
+            echo "White's results: $(cut -d';' -f2 positions.txt | sort | uniq -c | tr -s ' \n' ' ')"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          gzip positions.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: positions
+          path: positions.txt.gz
+          retention-days: 30
