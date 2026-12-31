@@ -195,8 +195,10 @@ int main(int argc, char **argv) {
         const Board board(line.substr(0, split));
         std::fill(counted.begin(), counted.end(), 0);
         TraceSink white{counted, 1}, black{counted, -1};
-        describe_side(board, Color::WHITE, white);
-        describe_side(board, Color::BLACK, black);
+        describe_pawns_and_king(board, Color::WHITE, white);
+        describe_pawns_and_king(board, Color::BLACK, black);
+        describe_pieces(board, Color::WHITE, white);
+        describe_pieces(board, Color::BLACK, black);
         const bool white_to_move = board.sideToMove() == Color::WHITE;
         (white_to_move ? white : black).add(TO_MOVE[0]);
         Position p;

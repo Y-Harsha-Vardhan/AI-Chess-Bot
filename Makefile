@@ -1,6 +1,9 @@
 # Strategos build
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -O2 -Wall
+ifeq ($(shell uname -m),x86_64)
+CXXFLAGS += -mpopcnt  # count bits with one instruction; every 64-bit PC since 2008 has it
+endif
 
 ENGINE_DIR := engine
 BUILD_DIR  := build

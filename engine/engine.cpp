@@ -141,64 +141,47 @@ constexpr Bits pawn_attacks(Bits pawns, bool white) {
 }
 inline int distance(int a, int b) { return std::max(std::abs(a / 8 - b / 8), std::abs(a % 8 - b % 8)); }
 
-// Reports every feature of one side's position to `sink`. The engine's sink adds up
-// the scores; the tuner's records which numbers were used, so the two cannot differ.
+constexpr Bits fill_down(Bits b) { b |= b >> 8; b |= b >> 16; return b | b >> 32; }
+constexpr Bits fill_up(Bits b) { b |= b << 8; b |= b << 16; return b | b << 32; }
+
+inline Bits pieces_of(const Board &board, PieceType type, Color side) { return board.pieces(type, side).getBits(); }
+
+// Pawns that no enemy pawn can block or capture on the way to the last rank.
+inline Bits passed_pawns(Bits own, Bits enemy, bool white) {
+    const Bits covered = enemy | pawn_attacks(enemy, !white);
+    return own & ~(white ? fill_down(covered | enemy >> 8) : fill_up(covered | enemy << 8));
+}
+
+// The two functions below report every feature of one side's position to `sink`. The
+// engine's sink adds up the scores; the tuner's records which numbers were used, so the
+// two cannot differ.
+
+// What depends only on where the pawns and kings are, which seldom changes.
 template <class Sink>
-inline void describe_side(const Board &board, Color side, Sink &sink) {
+inline void describe_pawns_and_king(const Board &board, Color side, Sink &sink) {
     const bool white = side == Color::WHITE;
-    const auto pieces = [&](PieceType type, Color colour) { return board.pieces(type, colour).getBits(); };
-    const Bits own_pawns = pieces(PieceType::PAWN, side), enemy_pawns = pieces(PieceType::PAWN, ~side);
-    const Bits own_guard = pawn_attacks(own_pawns, white);
-    const Bits safe = ~(board.us(side).getBits() | pawn_attacks(enemy_pawns, !white));
-    const Bits occupied = board.occ().getBits();
+    const Bits own = pieces_of(board, PieceType::PAWN, side), enemy = pieces_of(board, PieceType::PAWN, ~side);
+    const Bits guarded = pawn_attacks(own, white), passed = passed_pawns(own, enemy, white);
     const int king = board.kingSq(side).index(), enemy_king = board.kingSq(~side).index();
-    const Bits king_zone = chess::attacks::king(chess::Square(enemy_king)).getBits() | Bits{1} << enemy_king;
+    sink.piece(5, white ? king : king ^ 56);
 
-    int attackers = 0;
-    for (int piece = 0; piece < 6; piece++) {
-        Bitboard squares = board.pieces(PieceType(static_cast<PieceType::underlying>(piece)), side);
-        while (!squares.empty()) {
-            const int sq = squares.pop();
-            const int file = sq % 8, rank = white ? sq / 8 : 7 - sq / 8;
-            sink.piece(piece, white ? sq : sq ^ 56);
-
-            if (piece == 0) {
-                const Bits here = Bits{1} << sq, ahead = ranks_ahead(sq, white), beside = files_beside(file);
-                if (!(own_pawns & beside)) sink.add(PAWN_ISOLATED[0]);
-                if (own_pawns & ahead & (FILE_A << file)) sink.add(PAWN_DOUBLED[0]);
-                if (own_guard & here) sink.add(PAWN_GUARDED[0]);
-                if (!(enemy_pawns & ahead & (beside | FILE_A << file))) {
-                    const int front = white ? sq + 8 : sq - 8;
-                    sink.add(PASSED_PAWN[rank]);
-                    if (!(occupied >> front & 1)) sink.add(PASSED_FREE[rank]);
-                    if (rank >= 3) {
-                        sink.add(PASSED_OWN_KING[distance(king, front)]);
-                        sink.add(PASSED_ENEMY_KING[distance(enemy_king, front)]);
-                    }
-                }
-            } else if (piece < 5) {
-                const chess::Square from(sq);
-                const Bits reach = (piece == 1   ? chess::attacks::knight(from)
-                                    : piece == 2 ? chess::attacks::bishop(from, board.occ())
-                                    : piece == 3 ? chess::attacks::rook(from, board.occ())
-                                                 : chess::attacks::queen(from, board.occ())).getBits();
-                const int mobility = Bitboard(reach & safe).count();
-                sink.add(piece == 1   ? KNIGHT_MOBILITY[mobility]
-                         : piece == 2 ? BISHOP_MOBILITY[mobility]
-                         : piece == 3 ? ROOK_MOBILITY[mobility]
-                                      : QUEEN_MOBILITY[mobility]);
-                if (const int near = Bitboard(reach & king_zone).count()) {
-                    sink.add(KING_PRESSURE[piece - 1], near);
-                    attackers++;
-                }
-                if (piece == 3 && !(own_pawns & (FILE_A << file))) sink.add(ROOK_FILE[enemy_pawns & (FILE_A << file) ? 0 : 1]);
+    for (Bitboard pawns(own); !pawns.empty();) {
+        const int sq = pawns.pop();
+        const int file = sq % 8, rank = white ? sq / 8 : 7 - sq / 8;
+        const Bits here = Bits{1} << sq;
+        sink.piece(0, white ? sq : sq ^ 56);
+        if (!(own & files_beside(file))) sink.add(PAWN_ISOLATED[0]);
+        if (own & ranks_ahead(sq, white) & (FILE_A << file)) sink.add(PAWN_DOUBLED[0]);
+        if (guarded & here) sink.add(PAWN_GUARDED[0]);
+        if (passed & here) {
+            sink.add(PASSED_PAWN[rank]);
+            if (rank >= 3) {
+                const int front = white ? sq + 8 : sq - 8;
+                sink.add(PASSED_OWN_KING[distance(king, front)]);
+                sink.add(PASSED_ENEMY_KING[distance(enemy_king, front)]);
             }
         }
     }
-    sink.add(KING_ATTACKERS[std::min(attackers, 4)]);
-    if (board.pieces(PieceType::BISHOP, side).count() >= 2) sink.add(BISHOP_PAIR[0]);
-    const Bits enemy_pieces = board.us(~side).getBits() & ~enemy_pawns;
-    if (const int hit = Bitboard(own_guard & enemy_pieces).count()) sink.add(PAWN_THREAT[0], hit);
 
     // The three files around the king. At the edge of the board there are two.
     const Bits ahead = ranks_ahead(king, white);
@@ -209,9 +192,53 @@ inline void describe_side(const Board &board, Color side, Sink &sink) {
     };
     for (int file = std::max(0, king % 8 - 1); file <= std::min(7, king % 8 + 1); file++) {
         const Bits path = ahead & (FILE_A << file);
-        sink.add(KING_SHIELD[std::min(steps_to_nearest(own_pawns & path), 3)]);
-        sink.add(KING_STORM[std::min(steps_to_nearest(enemy_pawns & path), 4)]);
-        if (!((own_pawns | enemy_pawns) & path)) sink.add(KING_OPEN_FILE[0]);
+        sink.add(KING_SHIELD[std::min(steps_to_nearest(own & path), 3)]);
+        sink.add(KING_STORM[std::min(steps_to_nearest(enemy & path), 4)]);
+        if (!((own | enemy) & path)) sink.add(KING_OPEN_FILE[0]);
+    }
+}
+
+// Everything else: the other pieces, and what they do to the pawns and kings.
+template <class Sink>
+inline void describe_pieces(const Board &board, Color side, Sink &sink) {
+    const bool white = side == Color::WHITE;
+    const Bits own_pawns = pieces_of(board, PieceType::PAWN, side), enemy_pawns = pieces_of(board, PieceType::PAWN, ~side);
+    const Bits safe = ~(board.us(side).getBits() | pawn_attacks(enemy_pawns, !white));
+    const Bitboard occupied = board.occ();
+    const int enemy_king = board.kingSq(~side).index();
+    const Bits king_zone = chess::attacks::king(chess::Square(enemy_king)).getBits() | Bits{1} << enemy_king;
+
+    int attackers = 0;
+    const auto each = [&](PieceType::underlying type, const auto &mobility, auto reach_from) {
+        const int piece = static_cast<int>(type);
+        for (Bitboard squares = board.pieces(PieceType(type), side); !squares.empty();) {
+            const int sq = squares.pop();
+            const Bits reach = reach_from(chess::Square(sq)).getBits();
+            sink.piece(piece, white ? sq : sq ^ 56);
+            sink.add(mobility[Bitboard(reach & safe).count()]);
+            if (reach & king_zone) {
+                sink.add(KING_PRESSURE[piece - 1], Bitboard(reach & king_zone).count());
+                attackers++;
+            }
+        }
+    };
+    each(PieceType::underlying::KNIGHT, KNIGHT_MOBILITY, [](chess::Square sq) { return chess::attacks::knight(sq); });
+    each(PieceType::underlying::BISHOP, BISHOP_MOBILITY, [&](chess::Square sq) { return chess::attacks::bishop(sq, occupied); });
+    each(PieceType::underlying::ROOK, ROOK_MOBILITY, [&](chess::Square sq) { return chess::attacks::rook(sq, occupied); });
+    each(PieceType::underlying::QUEEN, QUEEN_MOBILITY, [&](chess::Square sq) { return chess::attacks::queen(sq, occupied); });
+    sink.add(KING_ATTACKERS[std::min(attackers, 4)]);
+
+    if (board.pieces(PieceType::BISHOP, side).count() >= 2) sink.add(BISHOP_PAIR[0]);
+    for (Bitboard rooks = board.pieces(PieceType::ROOK, side); !rooks.empty();) {
+        const Bits file = FILE_A << (rooks.pop() % 8);
+        if (!(own_pawns & file)) sink.add(ROOK_FILE[enemy_pawns & file ? 0 : 1]);
+    }
+    const Bits enemy_pieces = board.us(~side).getBits() & ~enemy_pawns;
+    if (const Bits hit = pawn_attacks(own_pawns, white) & enemy_pieces) sink.add(PAWN_THREAT[0], Bitboard(hit).count());
+    for (Bitboard passed(passed_pawns(own_pawns, enemy_pawns, white)); !passed.empty();) {
+        const int sq = passed.pop();
+        const int front = white ? sq + 8 : sq - 8;
+        if (!(occupied.getBits() >> front & 1)) sink.add(PASSED_FREE[white ? sq / 8 : 7 - sq / 8]);
     }
 }
 
@@ -225,18 +252,67 @@ struct ScoreSink {
     void add(const Score &term, int times = 1) { total += {term.mg * times, term.eg * times}; }
 };
 
-// Static score in centipawns for the side to move.
-inline int evaluate(const Board &board) {
+// White's share of the score that depends only on pawns and kings, minus Black's.
+inline Score pawns_and_kings(const Board &board) {
+    ScoreSink white, black;
+    describe_pawns_and_king(board, Color::WHITE, white);
+    describe_pawns_and_king(board, Color::BLACK, black);
+    white.total -= black.total;
+    return white.total;
+}
+
+// Static score in centipawns for the side to move, given that share.
+inline int evaluate(const Board &board, Score shared) {
     if (board.isInsufficientMaterial()) return 0;
     ScoreSink white, black;
-    describe_side(board, Color::WHITE, white);
-    describe_side(board, Color::BLACK, black);
-    (board.sideToMove() == Color::WHITE ? white : black).add(TO_MOVE[0]);
+    describe_pieces(board, Color::WHITE, white);
+    describe_pieces(board, Color::BLACK, black);
+    const bool white_to_move = board.sideToMove() == Color::WHITE;
+    (white_to_move ? white : black).add(TO_MOVE[0]);
     const int phase = std::min(white.phase + black.phase, FULL_PHASE);
+    white.total += shared;
     white.total -= black.total;
     const int white_view = (white.total.mg * phase + white.total.eg * (FULL_PHASE - phase)) / FULL_PHASE;
-    return board.sideToMove() == Color::WHITE ? white_view : -white_view;
+    return white_to_move ? white_view : -white_view;
 }
+
+inline int evaluate(const Board &board) { return evaluate(board, pawns_and_kings(board)); }
+
+// The same scores from memory where possible: the search often returns to a position,
+// and even more often to the same pawns and kings.
+class ScoreCache {
+  public:
+    int evaluate(const Board &board) {
+        const Bits key = board.hash();
+        Known &known = positions_[key % positions_.size()];
+        if (known.key != key) known = {key, strategos::evaluate(board, shared(board))};
+        return known.score;
+    }
+
+  private:
+    struct Known {
+        Bits key = 0;
+        int score = 0;
+    };
+    struct Shared {
+        Bits white_pawns = 0, black_pawns = 0;
+        int kings = -1;
+        Score score;
+    };
+
+    Score shared(const Board &board) {
+        const Bits white = pieces_of(board, PieceType::PAWN, Color::WHITE), black = pieces_of(board, PieceType::PAWN, Color::BLACK);
+        const int kings = board.kingSq(Color::WHITE).index() * 64 + board.kingSq(Color::BLACK).index();
+        const Bits mixed = (white * 0x9E3779B97F4A7C15ULL ^ black * 0xC2B2AE3D27D4EB4FULL ^ Bits(kings) * 0x165667B19E3779F9ULL);
+        Shared &found = shared_[(mixed >> 40) % shared_.size()];
+        if (found.white_pawns != white || found.black_pawns != black || found.kings != kings)
+            found = {white, black, kings, pawns_and_kings(board)};
+        return found.score;
+    }
+
+    std::vector<Known> positions_ = std::vector<Known>(1 << 16);  // 1 MB
+    std::vector<Shared> shared_ = std::vector<Shared>(1 << 13);   // a quarter of a megabyte
+};
 
 // ---------------------------------------------------------------------------
 // 2. Hash table
@@ -581,7 +657,7 @@ class Searcher {
         // With a window one point wide the only question is whether this position beats
         // alpha, so a guess is allowed. Exact scores are needed only where it is wider.
         const bool exact = beta - alpha > 1;
-        const int standing = in_check ? 0 : evaluate(board);
+        const int standing = in_check ? 0 : scores_.evaluate(board);
 
         // Reverse futility: so far ahead this close to the horizon that the opponent
         // would not have allowed the position. Comes before the moves are listed to save
@@ -696,7 +772,7 @@ class Searcher {
     int quiesce(Board &board, int alpha, int beta, int ply) {
         nodes_++;
         if (out_of_time()) return 0;
-        if (ply >= MAX_PLY) return evaluate(board);
+        if (ply >= MAX_PLY) return scores_.evaluate(board);
 
         const bool in_check = board.inCheck();
         int best_score = -INFINITE;
@@ -705,7 +781,7 @@ class Searcher {
             chess::movegen::legalmoves(moves, board);
             if (moves.empty()) return -MATE + ply;
         } else {
-            best_score = evaluate(board);
+            best_score = scores_.evaluate(board);
             if (best_score >= beta) return best_score;
             alpha = std::max(alpha, best_score);
             chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
@@ -748,6 +824,7 @@ class Searcher {
     static constexpr int HISTORY_LIMIT = 7000;
 
     HashTable hash_;
+    ScoreCache scores_;
     std::array<std::array<Move, 2>, MAX_PLY + 1> killers_{};
     std::array<std::array<std::array<int, 64>, 64>, 2> history_{};  // side, from, to
     std::uint16_t best_so_far_ = 0;                                  // best move of the last finished depth

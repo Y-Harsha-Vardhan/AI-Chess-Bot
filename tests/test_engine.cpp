@@ -183,6 +183,24 @@ static void exchanges_are_counted() {
     CHECK(loses("8/8/3k4/4p3/8/8/4R3/K7 w - - 0 1", "e2e5"));            // but takes a lone one
 }
 
+static void remembered_scores_are_right() {
+    std::mt19937 rng(11);
+    ScoreCache cache;
+    int wrong = 0;
+    for (int game = 0; game < 200; game++) {
+        Board board(chess::constants::STARTPOS);
+        for (int ply = 0; ply < 150; ply++) {
+            Movelist moves;
+            chess::movegen::legalmoves(moves, board);
+            if (moves.empty()) break;
+            board.makeMove(moves[int(rng() % unsigned(moves.size()))]);
+            wrong += cache.evaluate(board) != evaluate(board);
+            wrong += cache.evaluate(board) != evaluate(board);
+        }
+    }
+    CHECK(wrong == 0);
+}
+
 // The filter may be unsure, but it must never rule out a move that does give check.
 static void no_check_is_filtered_out() {
     std::mt19937 rng(7);
@@ -224,6 +242,7 @@ int main(int argc, char **argv) {
     clock_is_shared_sensibly();
     exchanges_are_counted();
     no_check_is_filtered_out();
+    remembered_scores_are_right();
     book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");
     std::cout << (failures ? "FAILED\n" : "all engine tests passed\n");
     return failures ? 1 : 0;
