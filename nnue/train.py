@@ -1,6 +1,6 @@
 """Train the small network that scores positions, and save it for the engine.
 
-    python nnue/train.py positions.packed strategos.nnue [--epochs 30]
+    python nnue/train.py positions.packed strategos.nnue [--epochs 30 | --hours 5]
 
 The network sees the board twice, as the side to move and as the opponent, through the
 same 768 -> HIDDEN layer. Both halves go through a clipped square and one output:
@@ -73,6 +73,7 @@ def main():
     parser.add_argument("network")
     parser.add_argument("--hidden", type=int, default=128)
     parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--hours", type=float, help="train for this long instead of a number of epochs")
     parser.add_argument("--batch", type=int, default=16384)
     parser.add_argument("--rate", type=float, default=1e-3)
     parser.add_argument("--trust", type=float, default=0.7, help="weight of the search's score; the rest is who won")
@@ -89,7 +90,6 @@ def main():
     network = Network(args.hidden).to(device)
     optimiser = torch.optim.AdamW(network.parameters(), args.rate, weight_decay=0)
     steps = args.epochs * math.ceil(len(training) / args.batch)
-    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimiser, steps, args.rate / 100)
 
     def check():
         """Error against (the mixed target, who won) for the network and the hand-written evaluation."""
@@ -104,22 +104,32 @@ def main():
         return sums / len(held_back)
 
     start = time.time()
-    for epoch in range(1, args.epochs + 1):
+    step = epoch = 0
+    progress = 0.0
+    while progress < 1:
+        epoch += 1
         rng.shuffle(training)
-        total = 0.0
+        total = seen = 0
         for pieces, score, result, _ in batches(data, training, args.batch, device):
+            # The learning rate falls smoothly to a hundredth over the whole training.
+            for group in optimiser.param_groups:
+                group["lr"] = args.rate * (0.01 + 0.99 * (1 + math.cos(math.pi * progress)) / 2)
             target = args.trust * expected(score / CENTIPAWNS) + (1 - args.trust) * result / 2
             loss = (expected(network(pieces)) - target).square().mean()
             optimiser.zero_grad(set_to_none=True)
             loss.backward()
             optimiser.step()
-            schedule.step()
             with torch.no_grad():
                 network.input.weight.clamp_(-LIMIT, LIMIT)
                 network.output.weight.clamp_(-LIMIT, LIMIT)
             total += loss.item() * len(pieces)
+            seen += len(pieces)
+            step += 1
+            progress = (time.time() - start) / 3600 / args.hours if args.hours else step / steps
+            if progress >= 1:
+                break
         net, net_won, hand, hand_won = check()
-        print(f"epoch {epoch}: training {total / len(training):.5f}, held back {net:.5f} (by hand {hand:.5f}), "
+        print(f"epoch {epoch}: training {total / seen:.5f}, held back {net:.5f} (by hand {hand:.5f}), "
               f"who won {net_won:.5f} (by hand {hand_won:.5f}), {time.time() - start:.0f} s", flush=True)
         save(network, args.network)
 

@@ -11,11 +11,13 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   GAMES_PER_CORE: 8000
-  FIRST_SEED: 4  # put in front of each machine's own number; change it for new games
+  FIRST_SEED: 5  # put in front of each machine's own number; change it for new games
   DEPTH: 7
+  EARLIER_RUN: 53022969089  # its positions are added to the new ones
 
 jobs:
   play:
@@ -57,8 +59,16 @@ jobs:
           pattern: part-*
           path: parts
           merge-multiple: true
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: positions
+          path: earlier
+          run-id: ${{ env.EARLIER_RUN }}
+          github-token: ${{ github.token }}
       - name: Join, dropping repeated positions
         run: |
+          if [ -f earlier/positions.txt.gz ]; then mv earlier/positions.txt.gz parts/earlier.gz; fi
           zcat parts/*.gz | LC_ALL=C sort -S 8G -t';' -k1,1 -u > positions.txt
           saved=$(zcat parts/*.gz | wc -l) kept=$(wc -l < positions.txt)
           if [ "$kept" -lt $((saved * 8 / 10)) ]; then
@@ -74,3 +84,45 @@ jobs:
           name: positions
           path: positions.txt.gz
           retention-days: 30
+
+  # Several small networks learn from the same positions, to see which choices matter.
+  train:
+    needs: join
+    if: ${{ !cancelled() && needs.join.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: h128, options: "--hidden 128 --trust 0.7"}
+          - {name: h128-search-only, options: "--hidden 128 --trust 1.0"}
+          - {name: h128-more-results, options: "--hidden 128 --trust 0.4"}
+          - {name: h64, options: "--hidden 64 --trust 0.7"}
+          - {name: h256, options: "--hidden 256 --trust 0.7"}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: positions
+      - name: Prepare
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install -q numpy torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          g++ -std=c++17 -O2 -mpopcnt nnue/pack.cpp -o pack
+          zcat positions.txt.gz | ./pack positions.packed
+          rm positions.txt.gz
+      - name: Train
+        run: |
+          set -o pipefail
+          venv/bin/python nnue/train.py positions.packed ${{ matrix.name }}.nnue --hours 5 ${{ matrix.options }} | tee ${{ matrix.name }}.txt
+          { echo "### ${{ matrix.name }}"; echo '```'; tail -3 ${{ matrix.name }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: network-${{ matrix.name }}
+          path: |
+            ${{ matrix.name }}.nnue
+            ${{ matrix.name }}.txt
