@@ -3,7 +3,8 @@
 //
 //     generate GAMES SEED [DEPTH] > positions.txt
 //
-// Each line is "FEN;R" where R is White's result: 1, 0.5 or 0.
+// Each line is "FEN;R;S": R is White's result (1, 0.5 or 0) and S the score the search
+// gave the position, in centipawns for White.
 
 #define ENGINE_AS_LIB
 #include "../engine/engine.cpp"
@@ -16,7 +17,7 @@ constexpr int MAX_PLIES = 400;     // counted as a draw
 constexpr int BALANCED = 150;      // centipawns; openings outside this are thrown away
 constexpr int DECIDED = 1500;      // a score this high for DECIDED_PLIES in a row ends the game
 constexpr int DECIDED_PLIES = 6;
-constexpr int KEEP_ONE_IN = 6;     // neighbouring positions are nearly the same
+constexpr int KEEP_ONE_IN = 4;     // neighbouring positions are nearly the same
 
 // A few book moves and two random ones, so that games differ.
 Board random_opening(const OpeningBook &book, std::mt19937 &rng) {
@@ -56,7 +57,7 @@ int main(int argc, char **argv) {
     while (won + drawn + lost < games) {
         Board board = random_opening(book, rng);
         searcher.clear();
-        std::vector<std::string> kept;
+        std::vector<std::pair<std::string, int>> kept;
         double result = 0.5;
         int decided = 0;
         for (int ply = 0;; ply++) {
@@ -82,12 +83,13 @@ int main(int argc, char **argv) {
             // Calm only: the evaluation is never asked to see a capture or a check coming.
             if (!board.inCheck() && !board.isCapture(found.best) && found.best.typeOf() == Move::NORMAL &&
                 std::abs(found.score) < 1000 && rng() % KEEP_ONE_IN == 0)
-                kept.push_back(board.getFen());
+                kept.push_back({board.getFen(), white ? found.score : -found.score});
             board.makeMove(found.best);
         }
         if (result < 0) continue;
         (result == 1 ? won : result == 0 ? lost : drawn)++;
-        for (const std::string &fen : kept) std::cout << fen << ';' << (result == 1 ? "1" : result == 0 ? "0" : "0.5") << '\n';
+        for (const auto &[fen, score] : kept)
+            std::cout << fen << ';' << (result == 1 ? "1" : result == 0 ? "0" : "0.5") << ';' << score << '\n';
     }
     std::cerr << "White won " << won << ", drew " << drawn << ", lost " << lost << "\n";
 }
