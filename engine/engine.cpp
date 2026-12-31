@@ -10,6 +10,7 @@
 // chess-library, MIT). Define ENGINE_AS_LIB to include this file without main().
 
 #include "chess.hpp"
+#include "network.hpp"
 
 #include <algorithm>
 #include <array>
@@ -312,6 +313,120 @@ class ScoreCache {
 
     std::vector<Known> positions_ = std::vector<Known>(1 << 16);  // 1 MB
     std::vector<Shared> shared_ = std::vector<Shared>(1 << 13);   // a quarter of a megabyte
+};
+
+// The network: every piece on the board adds its own row of weights to a sum, once as
+// White sees the board and once as Black does. The two sums, clipped to [0, 255] and
+// squared, are weighed into one score. See nnue/train.py for the scales.
+//
+// Adding up 32 rows for every position would be slow, but positions met one after the
+// other in a search differ by a few pieces. So each ply keeps its last sums with the
+// pieces they stand for, and only the difference is added or taken away. As the
+// difference is worked out from the board itself, the sums cannot get out of step.
+class NetworkScorer {
+  public:
+    NetworkScorer() : slots_(PLIES) {
+        for (Slot &slot : slots_)
+            for (auto &sum : slot.sums) std::copy_n(OFFSETS, HIDDEN, sum.begin());
+    }
+
+    // Centipawns for the side to move. Any `ply` gives the same answer; the search's own
+    // makes it fast.
+    int score(const Board &board, int ply) {
+        if (board.isInsufficientMaterial()) return 0;
+        const Bits key = board.hash();
+        Known &known = known_[key % known_.size()];
+        if (known.key != key) known = {key, from_sums(update(board, ply % PLIES), board.sideToMove() == Color::WHITE)};
+        return known.score;
+    }
+
+  private:
+    static constexpr int HIDDEN = NETWORK_HIDDEN, PLIES = 128;
+    static constexpr const std::int16_t *OFFSETS = NETWORK_WEIGHTS + 768 * HIDDEN;
+    static constexpr const std::int16_t *OUTPUT = OFFSETS + HIDDEN;
+
+    using Pieces = std::array<Bits, 12>;  // White's six kinds, then Black's
+    struct Slot {
+        alignas(64) std::array<std::array<std::int16_t, HIDDEN>, 2> sums;  // White's view, Black's view
+        Pieces pieces{};
+    };
+    struct Known {
+        Bits key = 0;
+        int score = 0;
+    };
+
+    static int differences(const Pieces &a, const Pieces &b) {
+        int count = 0;
+        for (int i = 0; i < 12; i++) count += Bitboard(a[i] ^ b[i]).count();
+        return count;
+    }
+
+    const Slot &update(const Board &board, int ply) {
+        Pieces now;
+        for (int kind = 0; kind < 6; kind++) {
+            const PieceType type(static_cast<PieceType::underlying>(kind));
+            now[kind] = pieces_of(board, type, Color::WHITE);
+            now[6 + kind] = pieces_of(board, type, Color::BLACK);
+        }
+        // Start from this ply's last position or the one before, whichever is closer.
+        Slot &slot = slots_[ply];
+        const Slot &before = slots_[ply > 0 ? ply - 1 : 0];
+        const Slot &from = differences(before.pieces, now) < differences(slot.pieces, now) ? before : slot;
+
+        int added[2][64], removed[2][64], adds = 0, removes = 0;
+        for (int piece = 0; piece < 12; piece++) {
+            const auto list = [&](Bits squares, int (&rows)[2][64], int &count) {
+                for (Bitboard b(squares); !b.empty(); count++) {
+                    const int sq = b.pop();
+                    rows[0][count] = 64 * piece + sq;
+                    rows[1][count] = 64 * ((piece + 6) % 12) + (sq ^ 56);
+                }
+            };
+            list(now[piece] & ~from.pieces[piece], added, adds);
+            list(from.pieces[piece] & ~now[piece], removed, removes);
+        }
+        for (int view = 0; view < 2; view++) {
+            const std::int16_t *in = from.sums[view].data();
+            std::int16_t *out = slot.sums[view].data();
+            int a = 0, r = 0;
+            if (adds && removes) {  // nearly always: a piece leaves one square for another
+                const std::int16_t *plus = row(added[view][a++]), *minus = row(removed[view][r++]);
+                for (int i = 0; i < HIDDEN; i++) out[i] = std::int16_t(in[i] + plus[i] - minus[i]);
+            } else if (in != out) {
+                std::copy_n(in, HIDDEN, out);
+            }
+            for (; a < adds; a++) {
+                const std::int16_t *plus = row(added[view][a]);
+                for (int i = 0; i < HIDDEN; i++) out[i] = std::int16_t(out[i] + plus[i]);
+            }
+            for (; r < removes; r++) {
+                const std::int16_t *minus = row(removed[view][r]);
+                for (int i = 0; i < HIDDEN; i++) out[i] = std::int16_t(out[i] - minus[i]);
+            }
+        }
+        slot.pieces = now;
+        return slot;
+    }
+
+    static const std::int16_t *row(int feature) { return NETWORK_WEIGHTS + feature * HIDDEN; }
+
+    static int from_sums(const Slot &slot, bool white_to_move) {
+        std::int32_t total = 0;
+        for (int half = 0; half < 2; half++) {  // the side to move first
+            const std::int16_t *sum = slot.sums[white_to_move ? half : 1 - half].data();
+            const std::int16_t *weight = OUTPUT + half * HIDDEN;
+            for (int i = 0; i < HIDDEN; i++) {
+                const std::int16_t x = std::min<std::int16_t>(std::max<std::int16_t>(sum[i], 0), 255);
+                // x * weight fits 16 bits because train.py keeps output weights within 127.
+                total += std::int32_t(std::int16_t(x * weight[i])) * x;
+            }
+        }
+        const int score = int((std::int64_t(total) / 255 + NETWORK_OFFSET) * 400 / (255 * 64));
+        return std::clamp(score, -20000, 20000);  // never mistaken for a forced mate
+    }
+
+    std::vector<Slot> slots_;
+    std::vector<Known> known_ = std::vector<Known>(1 << 16);  // 1 MB of recent scores
 };
 
 // ---------------------------------------------------------------------------
@@ -657,7 +772,7 @@ class Searcher {
         // With a window one point wide the only question is whether this position beats
         // alpha, so a guess is allowed. Exact scores are needed only where it is wider.
         const bool exact = beta - alpha > 1;
-        const int standing = in_check ? 0 : scores_.evaluate(board);
+        const int standing = in_check ? 0 : network_.score(board, ply);
 
         // Reverse futility: so far ahead this close to the horizon that the opponent
         // would not have allowed the position. Comes before the moves are listed to save
@@ -772,7 +887,7 @@ class Searcher {
     int quiesce(Board &board, int alpha, int beta, int ply) {
         nodes_++;
         if (out_of_time()) return 0;
-        if (ply >= MAX_PLY) return scores_.evaluate(board);
+        if (ply >= MAX_PLY) return network_.score(board, ply);
 
         const bool in_check = board.inCheck();
         int best_score = -INFINITE;
@@ -781,7 +896,7 @@ class Searcher {
             chess::movegen::legalmoves(moves, board);
             if (moves.empty()) return -MATE + ply;
         } else {
-            best_score = scores_.evaluate(board);
+            best_score = network_.score(board, ply);
             if (best_score >= beta) return best_score;
             alpha = std::max(alpha, best_score);
             chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
@@ -824,7 +939,7 @@ class Searcher {
     static constexpr int HISTORY_LIMIT = 7000;
 
     HashTable hash_;
-    ScoreCache scores_;
+    NetworkScorer network_;
     std::array<std::array<Move, 2>, MAX_PLY + 1> killers_{};
     std::array<std::array<std::array<int, 64>, 64>, 2> history_{};  // side, from, to
     std::uint16_t best_so_far_ = 0;                                  // best move of the last finished depth

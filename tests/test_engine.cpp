@@ -58,11 +58,11 @@ static void repetition_uses_game_history() {
 }
 
 static void search_sees_recaptures() {
-    // One ply deep, the pawn on d7 looks free, but the rook takes the queen back.
-    const SearchResult guarded = search("3r2k1/3p4/8/8/8/8/3Q4/6K1 w - - 0 1", 1);
-    CHECK(chess::uci::moveToUci(guarded.best) != "d2d7");
-    // Without the rook it really is free.
-    CHECK(chess::uci::moveToUci(search("6k1/3p4/8/8/8/8/3Q4/6K1 w - - 0 1", 1).best) == "d2d7");
+    // One ply deep, the knight on d5 looks free, but the pawn on c6 takes the queen back.
+    const SearchResult guarded = search("r4rk1/pp3ppp/2p5/3n4/8/8/PPPQ1PPP/R4RK1 w - - 0 1", 1);
+    CHECK(chess::uci::moveToUci(guarded.best) != "d2d5");
+    // With that pawn still on c7 it really is free.
+    CHECK(chess::uci::moveToUci(search("r4rk1/ppp2ppp/8/3n4/8/8/PPPQ1PPP/R4RK1 w - - 0 1", 1).best) == "d2d5");
     // A side in check may not stand still: 1.Qxf7 is mate, found at depth 1.
     CHECK(mate_in(search("r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", 1).score) == 1);
 }
@@ -183,6 +183,31 @@ static void exchanges_are_counted() {
     CHECK(loses("8/8/3k4/4p3/8/8/4R3/K7 w - - 0 1", "e2e5"));            // but takes a lone one
 }
 
+// The network's sums are updated piece by piece; they must equal sums made from nothing,
+// whatever order positions come in. Swapping colours must not change a score either.
+static void network_keeps_in_step() {
+    std::mt19937 rng(5);
+    NetworkScorer kept;
+    int wrong = 0, scores = 0;
+    for (int game = 0; game < 40; game++) {
+        Board board(chess::constants::STARTPOS);
+        for (int ply = 0; ply < 120; ply++) {
+            Movelist moves;
+            chess::movegen::legalmoves(moves, board);
+            if (moves.empty()) break;
+            board.makeMove(moves[int(rng() % unsigned(moves.size()))]);
+            const int score = kept.score(board, ply % 3 ? ply : int(rng() % 96));
+            scores += score != 0;
+            wrong += score != NetworkScorer().score(board, 0);
+        }
+    }
+    CHECK(wrong == 0);
+    CHECK(scores > 1000);
+    NetworkScorer network;
+    CHECK(network.score(Board("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3"), 0) ==
+          network.score(Board("rnbqkb1r/pppp1ppp/5n2/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 0 3"), 0));
+}
+
 static void remembered_scores_are_right() {
     std::mt19937 rng(11);
     ScoreCache cache;
@@ -243,6 +268,7 @@ int main(int argc, char **argv) {
     exchanges_are_counted();
     no_check_is_filtered_out();
     remembered_scores_are_right();
+    network_keeps_in_step();
     book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");
     std::cout << (failures ? "FAILED\n" : "all engine tests passed\n");
     return failures ? 1 : 0;

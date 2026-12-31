@@ -1,6 +1,6 @@
 # Strategos build
 CXX      ?= g++
-CXXFLAGS ?= -std=c++17 -O2 -Wall
+CXXFLAGS ?= -std=c++17 -O3 -Wall
 ifeq ($(shell uname -m),x86_64)
 CXXFLAGS += -mpopcnt  # count bits with one instruction; every 64-bit PC since 2008 has it
 endif
@@ -17,20 +17,20 @@ GAMES    ?= 60
 
 all: $(BINS)
 
-$(ENGINE_DIR)/engine: $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+$(ENGINE_DIR)/engine: $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp $(ENGINE_DIR)/network.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-$(ENGINE_DIR)/engine_uci: $(ENGINE_DIR)/engine_uci.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+$(ENGINE_DIR)/engine_uci: $(ENGINE_DIR)/engine_uci.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp $(ENGINE_DIR)/network.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-$(ENGINE_DIR)/book_probe: $(ENGINE_DIR)/book_probe.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+$(ENGINE_DIR)/book_probe: $(ENGINE_DIR)/book_probe.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp $(ENGINE_DIR)/network.hpp
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-$(BUILD_DIR)/test_engine: tests/test_engine.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+$(BUILD_DIR)/test_engine: tests/test_engine.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp $(ENGINE_DIR)/network.hpp
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $< -o $@
 
-$(BUILD_DIR)/test_engine_sanitized: tests/test_engine.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+$(BUILD_DIR)/test_engine_sanitized: tests/test_engine.cpp $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp $(ENGINE_DIR)/network.hpp
 	@mkdir -p $(BUILD_DIR)
 	$(CXX) -std=c++17 -O1 -g -fsanitize=address,undefined $< -o $@
 
@@ -63,7 +63,7 @@ clean:
 
 web: web/dist/strategos.js
 
-web/dist/strategos.js: web/strategos_web.cpp web/build.sh $(wildcard web/*.html web/*.css web/*.js web/*.png web/*.webmanifest) $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp
+web/dist/strategos.js: web/strategos_web.cpp web/build.sh $(wildcard web/*.html web/*.css web/*.js web/*.png web/*.webmanifest) $(ENGINE_DIR)/engine.cpp $(ENGINE_DIR)/chess.hpp $(ENGINE_DIR)/network.hpp
 	web/build.sh
 
 test-web: web $(ENGINE_DIR)/engine_uci
