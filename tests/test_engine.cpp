@@ -27,7 +27,7 @@ static void evaluation_is_colour_blind() {
         {"6k1/8/3P4/8/8/7p/8/R5K1 w - - 0 1", "r5k1/8/7P/8/8/3p4/8/6K1 b - - 0 1"},
     };
     for (const auto &pair : pairs) CHECK(evaluate(Board(pair[0])) == evaluate(Board(pair[1])));
-    CHECK(evaluate(Board(chess::constants::STARTPOS)) == 0);
+    CHECK(evaluate(Board(chess::constants::STARTPOS)) == TO_MOVE[0].mg);  // equal but for the move
 }
 
 static void evaluation_follows_the_phase() {

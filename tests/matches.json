@@ -1,9 +1,9 @@
 {
   "games_per_machine": 150,
   "movetime": 50,
-  "seed": 9000,
+  "seed": 20000,
   "matches": [
-    {"name": "Gen 2 after the speed work against before it", "machines": 16, "new": "this", "old": "41c39c42ff7371d7cf5339820b6a61a43951fcc1"},
-    {"name": "Gen 2 against Gen 1", "machines": 8, "new": "this", "old": "gen-1"}
+    {"name": "Gen 3 (tuned evaluation) against Gen 2", "machines": 16, "new": "this", "old": "gen-2"},
+    {"name": "Gen 3 (tuned evaluation) against Gen 1", "machines": 8, "new": "this", "old": "gen-1"}
   ]
 }

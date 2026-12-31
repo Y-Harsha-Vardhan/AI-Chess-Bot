@@ -63,21 +63,21 @@ struct Profile {
 };
 
 constexpr Profile MIDDLEGAME[6] = {
-    {{0, -5, 0, 8, 14, 25, 50, 0},           {5, 3, 0, -4},     2},  // pawn: take the centre
-    {{-20, -10, 0, 5, 10, 10, 0, -15},       {5, 3, -5, -20},   2},  // knight: avoid the rim
-    {{-10, 3, 5, 5, 5, 5, 0, -5},            {3, 2, 1, -5},     1},  // bishop: leave the back rank
-    {{0, -5, -5, -5, -3, 0, 20, 8},          {4, 2, 0, -3},     0},  // rook: seventh rank
-    {{-5, 2, 3, 2, 2, 0, 0, -5},             {1, 1, 0, -4},     1},  // queen: no strong opinion
-    {{15, 5, -20, -35, -45, -50, -50, -50},  {-12, -8, 15, 10}, 0},  // king: castle and stay home
+    {{0, -20, -27, -28, -26, -3, 70, 0}, {-44, -34, -33, -26}, 5},  // pawn
+    {{-8, -1, -4, 16, 20, 33, 2, -45}, {16, 13, -1, -13}, -1},  // knight
+    {{-6, 7, -6, 1, -4, 3, -9, -17}, {-18, -9, -5, -2}, 3},  // bishop
+    {{-29, -34, -35, -33, -8, 11, 14, -3}, {-16, -21, -30, -46}, -1},  // rook
+    {{-3, 10, 2, 0, 3, 10, -2, 16}, {16, 12, 5, 2}, -1},  // queen
+    {{-4, -18, -31, -31, -35, -35, -34, -43}, {2, -12, 12, 2}, 1},  // king
 };
 
 constexpr Profile ENDGAME[6] = {
-    {{0, -5, 0, 10, 25, 45, 75, 0},          {0, 0, 2, 4},      0},  // pawn: run
-    {{-20, -10, 0, 5, 8, 5, -5, -20},        {5, 3, -5, -20},   2},
-    {{-8, -3, 2, 5, 5, 3, 0, -5},            {3, 2, 0, -5},     1},
-    {{0, 0, 0, 3, 5, 8, 12, 8},              {0, 0, 0, 0},      0},
-    {{-15, -8, 0, 8, 12, 10, 5, 0},          {4, 2, 0, -6},     2},
-    {{-30, -10, 5, 15, 20, 15, 0, -20},      {10, 5, -3, -15},  2},  // king: come out and fight
+    {{0, 0, 3, 6, 14, 27, 95, 0}, {6, 3, -4, -6}, -4},  // pawn
+    {{-30, -28, -8, 3, 9, 1, -17, -38}, {-9, -14, -26, -39}, 1},  // knight
+    {{-17, -24, -10, 0, 0, -7, -3, -5}, {-13, -14, -15, -23}, 1},  // bishop
+    {{-12, -18, -10, 7, 13, 13, 10, 16}, {-8, -6, -4, 1}, 1},  // rook
+    {{-19, -39, -2, 17, 26, 28, 26, 12}, {11, 11, 6, 10}, 5},  // queen
+    {{-39, -13, 0, 4, 6, 23, 24, -9}, {2, 6, 3, -14}, 0},  // king
 };
 
 constexpr int profile_value(const Profile &p, int square) {
@@ -101,29 +101,29 @@ constexpr auto SQUARE_SCORE = [] {
 
 // Everything below was tuned on self-play games by tune/tune.cpp.
 
-constexpr Score KNIGHT_MOBILITY[9]  = {};  // by squares it can safely go to
-constexpr Score BISHOP_MOBILITY[14] = {};
-constexpr Score ROOK_MOBILITY[15]   = {};
-constexpr Score QUEEN_MOBILITY[28]  = {};
+constexpr Score KNIGHT_MOBILITY[9]  = {{-27,-21}, {-15,-22}, {-3,-19}, {0,-3}, {6,2}, {11,11}, {16,10}, {23,-5}, {21,-24}};  // by squares it can safely go to
+constexpr Score BISHOP_MOBILITY[14] = {{-32,-70}, {-20,-31}, {-10,-26}, {-8,-15}, {-4,-3}, {-1,7}, {1,13}, {4,12}, {7,14}, {13,22}, {9,8}, {3,22}, {11,2}, {-6,-18}};
+constexpr Score ROOK_MOBILITY[15]   = {{-42,-36}, {-33,-29}, {-25,-26}, {-22,-23}, {-24,-5}, {-16,1}, {-15,5}, {-10,10}, {-5,11}, {-3,16}, {-1,18}, {0,25}, {9,21}, {12,16}, {49,-20}};
+constexpr Score QUEEN_MOBILITY[28]  = {{-8,1}, {-11,0}, {-11,-10}, {-6,-17}, {-8,-20}, {-6,-13}, {-5,-13}, {-3,-8}, {1,-8}, {3,-5}, {3,4}, {6,9}, {6,14}, {9,14}, {3,25}, {9,13}, {7,16}, {6,18}, {5,17}, {11,13}, {11,5}, {8,4}, {5,-2}, {0,-10}, {1,-2}, {0,-5}, {0,0}, {0,-1}};
 
-constexpr Score KING_PRESSURE[4]  = {};  // per square next to the enemy king attacked by a N, B, R, Q
-constexpr Score KING_ATTACKERS[6] = {};  // by how many pieces attack those squares
-constexpr Score KING_SHIELD[4]    = {};  // per file by the king: no own pawn ahead, one step, two, further
-constexpr Score KING_STORM[5]     = {};  // the same for enemy pawns: none, one step, two, three, further
-constexpr Score KING_OPEN_FILE[1] = {};  // per file by the king with no pawns ahead at all
+constexpr Score KING_PRESSURE[4]  = {{9,-5}, {22,-8}, {16,-6}, {18,16}};  // per square next to the enemy king attacked by a N, B, R, Q
+constexpr Score KING_ATTACKERS[5] = {{-4,-10}, {-22,-2}, {-6,-5}, {21,9}, {16,10}};  // by how many pieces attack those squares
+constexpr Score KING_SHIELD[4]    = {{-18,12}, {15,-2}, {8,-4}, {3,-7}};  // per file by the king: no own pawn ahead, one step, two, further
+constexpr Score KING_STORM[5]     = {{-5,6}, {20,22}, {-10,-13}, {1,-10}, {3,-6}};  // the same for enemy pawns: none, one step, two, three, further
+constexpr Score KING_OPEN_FILE[1] = {{-5,-15}};  // per file by the king with no pawns ahead at all
 
-constexpr Score PASSED_PAWN[8]       = {};  // by rank
-constexpr Score PASSED_FREE[8]       = {};  // extra if the square in front is empty
-constexpr Score PASSED_OWN_KING[8]   = {};  // by the king's distance to that square, from rank 4 on
-constexpr Score PASSED_ENEMY_KING[8] = {};
+constexpr Score PASSED_PAWN[8]       = {{0,0}, {13,9}, {-9,23}, {-26,14}, {2,43}, {17,55}, {20,20}, {0,0}};  // by rank
+constexpr Score PASSED_FREE[8]       = {{0,0}, {-1,10}, {8,5}, {19,13}, {-2,24}, {0,53}, {51,38}, {0,0}};  // extra if the square in front is empty
+constexpr Score PASSED_OWN_KING[8]   = {{17,60}, {5,61}, {-5,26}, {0,7}, {-4,-3}, {6,-10}, {18,-6}, {-24,6}};  // by the king's distance to that square, from rank 4 on
+constexpr Score PASSED_ENEMY_KING[8] = {{-11,1}, {17,-41}, {16,-12}, {8,16}, {-5,41}, {-5,53}, {-2,52}, {-4,30}};
 
-constexpr Score PAWN_ISOLATED[1] = {};
-constexpr Score PAWN_DOUBLED[1]  = {};
-constexpr Score PAWN_GUARDED[1]  = {};  // by another pawn
-constexpr Score PAWN_THREAT[1]   = {};  // enemy piece attacked by a pawn
-constexpr Score BISHOP_PAIR[1]   = {};
-constexpr Score ROOK_FILE[2]     = {};  // no own pawns on it, no pawns at all
-constexpr Score TO_MOVE[1]       = {};
+constexpr Score PAWN_ISOLATED[1] = {{-8,-5}};
+constexpr Score PAWN_DOUBLED[1]  = {{-2,-16}};
+constexpr Score PAWN_GUARDED[1]  = {{7,1}};  // by another pawn
+constexpr Score PAWN_THREAT[1]   = {{35,29}};  // enemy piece attacked by a pawn
+constexpr Score BISHOP_PAIR[1]   = {{22,48}};
+constexpr Score ROOK_FILE[2]     = {{9,13}, {31,-4}};  // no own pawns on it, no pawns at all
+constexpr Score TO_MOVE[1]       = {{9,1}};
 
 using Bits = std::uint64_t;
 constexpr Bits FILE_A = 0x0101010101010101ULL, FILE_H = FILE_A << 7;
@@ -195,7 +195,7 @@ inline void describe_side(const Board &board, Color side, Sink &sink) {
             }
         }
     }
-    sink.add(KING_ATTACKERS[std::min(attackers, 5)]);
+    sink.add(KING_ATTACKERS[std::min(attackers, 4)]);
     if (board.pieces(PieceType::BISHOP, side).count() >= 2) sink.add(BISHOP_PAIR[0]);
     const Bits enemy_pieces = board.us(~side).getBits() & ~enemy_pawns;
     if (const int hit = Bitboard(own_guard & enemy_pieces).count()) sink.add(PAWN_THREAT[0], hit);
