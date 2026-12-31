@@ -144,6 +144,7 @@ Actions (`.github/workflows/selfplay.yml`), where the engine scored 48.3% agains
 | **Generation 2 against Generation 1** | 1,200 | 86.7% | +326 (+303 to +351) |
 
 Self-play between close relatives exaggerates gains, so this is not +326 on Lichess.
+There, against bots rated 2000-2199, generation 1 scored 2/10 and generation 2 scored 7/10.
 
 ### Generation 3: understanding positions
 

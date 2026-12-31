@@ -1,14 +1,22 @@
 # Strategos on Lichess
 
-25 rated games: 15 won, 1 drawn, 9 lost (62%). Opponents averaged 1918.
+35 rated games: 21 won, 3 drawn, 11 lost (64%). Opponents averaged 1964.
 
 | Opponents rated | Games | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|---:|
 | 1400-1599 | 5 | 5 | 0 | 0 | 100% |
 | 1800-1999 | 10 | 8 | 1 | 1 | 85% |
-| 2000-2199 | 10 | 2 | 0 | 8 | 20% |
+| 2000-2199 | 20 | 8 | 2 | 10 | 45% |
 
-These are all the games the account had played by 30 December 2026, in three sets.
+These are all the games the account had played by 31 December 2026, in four sets. The first
+three were played by generation 1 and the last by generation 2, so the table above mixes
+two versions. Against bots rated 2000-2199, ten games each:
+
+| Version | Won | Drawn | Lost | Score |
+|---|---:|---:|---:|---:|
+| Generation 1 | 2 | 0 | 8 | 20% |
+| Generation 2 (`gen-2`) | 6 | 2 | 2 | 70% |
+
 
 1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
    set was cut to 5 while the fifth was being played, because the opponents were too weak
@@ -17,8 +25,10 @@ These are all the games the account had played by 30 December 2026, in three set
    newer version that spends more of its clock.
 3. **Ten games against bots rated 2000-2199**, played on a GitHub Actions machine after
    the clock rule was changed to save more time for long games.
+4. **Ten games against bots rated 2000-2199**, played by generation 2 on a GitHub Actions
+   machine. An eleventh was cancelled because the opponent never moved.
 
-The `speed-*.txt` files have the speed of those two machines.
+The `speed-*.txt` files have the speed of the GitHub machines.
 
 The one loss in the second set was on time: a 130-move game with no time added per move, which Strategos
 rated as slightly in its favour when its clock ran out.
@@ -55,3 +65,13 @@ so it says little about strength.
 | 2026.12.30 14:15:38 | AetherBot | 2128 | 2126 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/RN5MrP6x) |
 | 2026.12.30 14:35:51 | darwin-chess-bot | 2198 | 2096 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/S67cmJMU) |
 | 2026.12.30 14:54:54 | myChessJava | 2121 | 2076 | White | 600+0 | lost | Normal | [link](https://lichess.org/game/DoBpviir) |
+| 2026.12.31 16:01:36 | kern-0 | 2055 | 2052 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/LYsLLWfB) |
+| 2026.12.31 16:21:34 | AetherBot | 2123 | 2053 | White | 600+0 | lost | Normal | [link](https://lichess.org/game/8mU6BcQL) |
+| 2026.12.31 16:40:38 | Moteur441 | 2020 | 2034 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/LaGVgrNx) |
+| 2026.12.31 17:00:08 | kopyto_dev | 2098 | 2056 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/PsJPRyZI) |
+| 2026.12.31 17:19:33 | kern-0 | 2060 | 2039 | White | 600+0 | won | Normal | [link](https://lichess.org/game/GOLnBEZ8) |
+| 2026.12.31 17:36:09 | Tente-V2 | 2067 | 2059 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/szPg5ipS) |
+| 2026.12.31 17:53:33 | devchessplayer-bot | 2087 | 2060 | White | 600+0 | won | Normal | [link](https://lichess.org/game/gY3n7srJ) |
+| 2026.12.31 18:16:27 | kopyto_dev | 2101 | 2079 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/ecjOcevW) |
+| 2026.12.31 18:34:34 | willi-bot | 2052 | 2098 | White | 600+0 | won | Normal | [link](https://lichess.org/game/e1WmdhM9) |
+| 2026.12.31 18:45:55 | Athena-ChessBot | 2129 | 2111 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/8gwrJ61Z) |

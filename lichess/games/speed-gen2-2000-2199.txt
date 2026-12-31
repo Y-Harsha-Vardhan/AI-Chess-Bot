@@ -1,0 +1,6 @@
+Model name:                              AMD EPYC 7763 64-Core Processor
+bench depth 8 nodes 595331 nps 3767470
+bench depth 8 nodes 595331 nps 3794304
+bench depth 8 nodes 595331 nps 3791683
+bench depth 8 nodes 595331 nps 3793871
+bench depth 8 nodes 595331 nps 3731686
