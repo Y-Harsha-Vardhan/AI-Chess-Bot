@@ -170,6 +170,48 @@ static void book_is_complete(const std::string &path) {
     CHECK(book.best(Board("6k1/8/8/8/8/8/8/R5K1 w - - 0 1")) == Move::NO_MOVE);
 }
 
+static void exchanges_are_counted() {
+    const auto loses = [](const char *fen, const char *move) {
+        const Board board(fen);
+        return loses_material(board, chess::uci::uciToMove(board, move));
+    };
+    CHECK(loses("k7/8/3p4/4p3/8/8/8/K3Q3 w - - 0 1", "e1e5"));           // pawn guarded by a pawn
+    CHECK(!loses("k7/8/8/4p3/8/8/8/K3Q3 w - - 0 1", "e1e5"));            // unguarded
+    CHECK(!loses("k3r3/8/8/4p3/8/8/4R3/K3R3 w - - 0 1", "e2e5"));        // second rook behind the first
+    CHECK(loses("k3r3/4r3/8/4p3/8/8/4R3/K3R3 w - - 0 1", "e2e5"));       // but they have two as well
+    CHECK(!loses("8/8/3k4/4p3/8/8/4R3/K3Q3 w - - 0 1", "e2e5"));         // king may not take a guarded rook
+    CHECK(loses("8/8/3k4/4p3/8/8/4R3/K7 w - - 0 1", "e2e5"));            // but takes a lone one
+}
+
+// The filter may be unsure, but it must never rule out a move that does give check.
+static void no_check_is_filtered_out() {
+    std::mt19937 rng(7);
+    int checks = 0, wrong = 0, sure = 0, moves_seen = 0;
+    for (int game = 0; game < 300; game++) {
+        Board board(chess::constants::STARTPOS);
+        for (int ply = 0; ply < 120; ply++) {
+            Movelist moves;
+            chess::movegen::legalmoves(moves, board);
+            if (moves.empty()) break;
+            const CheckFilter filter(board);
+            for (const Move &move : moves) {
+                const bool possible = filter.may_check(board, move);
+                board.makeMove(move);
+                const bool check = board.inCheck();
+                board.unmakeMove(move);
+                moves_seen++;
+                checks += check;
+                sure += !possible;
+                wrong += check && !possible;
+            }
+            board.makeMove(moves[int(rng() % unsigned(moves.size()))]);
+        }
+    }
+    CHECK(checks > 1000);
+    CHECK(wrong == 0);
+    CHECK(sure > moves_seen / 2);  // otherwise it saves nothing
+}
+
 int main(int argc, char **argv) {
     evaluation_is_colour_blind();
     evaluation_follows_the_phase();
@@ -180,6 +222,8 @@ int main(int argc, char **argv) {
     line_is_legal();
     search_is_repeatable_and_on_time();
     clock_is_shared_sensibly();
+    exchanges_are_counted();
+    no_check_is_filtered_out();
     book_is_complete(argc > 1 ? argv[1] : "engine/Titans.bin");
     std::cout << (failures ? "FAILED\n" : "all engine tests passed\n");
     return failures ? 1 : 0;

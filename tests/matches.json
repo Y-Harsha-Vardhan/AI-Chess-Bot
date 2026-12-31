@@ -1,10 +1,9 @@
 {
   "games_per_machine": 150,
   "movetime": 50,
-  "seed": 5000,
+  "seed": 9000,
   "matches": [
-    {"name": "slim Gen 2 against Gen 1", "machines": 8, "new": "215", "old": "gen-1"},
-    {"name": "slim Gen 2 against all ten ideas", "machines": 8, "new": "215", "old": "1023"},
-    {"name": "slim Gen 2 without unfinished-depth moves", "machines": 16, "new": "87", "old": "215"}
+    {"name": "Gen 2 after the speed work against before it", "machines": 16, "new": "this", "old": "41c39c42ff7371d7cf5339820b6a61a43951fcc1"},
+    {"name": "Gen 2 against Gen 1", "machines": 8, "new": "this", "old": "gen-1"}
   ]
 }

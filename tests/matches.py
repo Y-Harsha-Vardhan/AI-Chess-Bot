@@ -3,8 +3,8 @@
     matches.py plan              print the GitHub Actions job matrix
     matches.py report FOLDER     add up the selfplay.py outputs saved in FOLDER
 
-Used by .github/workflows/selfplay.yml. "new" and "old" are each a
-SEARCH_IDEAS value for the engine in this commit, or a git tag such as gen-1.
+Used by .github/workflows/selfplay.yml. "new" and "old" are each
+"this" for the engine in this commit, a git tag such as gen-1, or a full commit id.
 """
 
 import json
