@@ -156,7 +156,8 @@ make test-page                        # plays full games in headless Chrome
 ## Play on Lichess
 
 Strategos scored 8.5 out of 10 (8 wins, 1 draw, 1 loss on time) in rated games against
-bots rated 1800-1999, after winning 5 of 5 against bots rated 1400-1599:
+bots rated 1800-1999, after winning 5 of 5 against bots rated 1400-1599.
+Against bots rated 2000-2199 it scored 2 out of 10, so that is its limit for now:
 [results and games](lichess/games/README.md).
 
 `engine/engine_uci` speaks enough of the UCI protocol to be driven by
@@ -172,6 +173,8 @@ A ready-to-edit lichess-bot config lives in
 
 ## Honest gaps
 
+- **It loses to bots rated 2000-2199.** In several of the eight losses it rated the
+  position as level or better until a few moves before it collapsed.
 - **No aspiration windows or principal variation search.**
 - In UCI mode the engine does not consult the Polyglot book itself;
   lichess-bot is configured to supply book moves directly from

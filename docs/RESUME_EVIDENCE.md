@@ -174,8 +174,10 @@ right now:
 
 ## Lichess result
 
-On 30 December 2026, Strategos (`novastorm37`) played two sets of rated 10-minute games:
+On 30 December 2026, Strategos (`novastorm37`) played three sets of rated 10-minute games:
 
+- 2 wins and 8 losses (2 out of 10) against Lichess bots rated 2084 to 2199. One of the
+  wins was on time, from a losing position.
 - 8 wins, 1 draw and 1 loss (8.5 out of 10) against Lichess bots rated 1804 to 1998. The
   loss was on time.
 - 5 wins out of 5 against Lichess bots rated 1404 to 1596, all by checkmate and all with
@@ -189,6 +191,6 @@ Lichess bots rated 1800-1999".
 **Not supported:**
 
 - Any rating for Strategos itself. The account's rating is still provisional.
-- Strength against humans, or against bots rated 2000 or more on Lichess. Neither has been
-  tested.
+- Beating bots rated 2000 or more on Lichess: it scored 2 out of 10.
+- Strength against humans, which has not been tested.
 - The same strength in the browser, where it has less time per move.
