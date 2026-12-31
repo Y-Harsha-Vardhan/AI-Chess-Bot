@@ -1,23 +1,29 @@
 # Strategos on Lichess
 
-15 rated games: 13 won, 1 drawn, 1 lost (90%). Opponents averaged 1757.
+25 rated games: 15 won, 1 drawn, 9 lost (62%). Opponents averaged 1918.
 
 | Opponents rated | Games | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|---:|
 | 1400-1599 | 5 | 5 | 0 | 0 | 100% |
 | 1800-1999 | 10 | 8 | 1 | 1 | 85% |
+| 2000-2199 | 10 | 2 | 0 | 8 | 20% |
 
-These are all the games the account had played by 30 December 2026, in two sets.
+These are all the games the account had played by 30 December 2026, in three sets.
 
 1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
    set was cut to 5 while the fifth was being played, because the opponents were too weak
    to tell us much.
 2. **Ten games against bots rated 1800-1999**, played on a GitHub Actions machine with a
-   newer version that spends more of its clock. `speed.txt` has that machine's speed.
+   newer version that spends more of its clock.
+3. **Ten games against bots rated 2000-2199**, played on a GitHub Actions machine after
+   the clock rule was changed to save more time for long games.
 
-The one loss was on time: a 130-move game with no time added per move, which Strategos
+The `speed-*.txt` files have the speed of those two machines.
+
+The one loss in the second set was on time: a 130-move game with no time added per move, which Strategos
 rated as slightly in its favour when its clock ran out.
-The clock rule was changed afterwards; see `docs/DESIGN.md`. The draw was a repetition on move 12.
+The clock rule was changed afterwards; see `docs/DESIGN.md`. None of the eight losses in
+the third set was on time; one of its two wins was, from a losing position. The draw was a repetition on move 12.
 
 "Our rating" is provisional. It starts at 3000 for new bots and had not settled by the end,
 so it says little about strength.
@@ -39,3 +45,13 @@ so it says little about strength.
 | 2026.12.30 10:37:20 | PulsePatzer | 1886 | 2269 | White | 600+0 | won | Normal | [link](https://lichess.org/game/UqOrgel8) |
 | 2026.12.30 10:51:37 | JASS_B628 | 1945 | 2290 | White | 600+0 | won | Normal | [link](https://lichess.org/game/DfGhi9NY) |
 | 2026.12.30 11:15:06 | NICE_BOT | 1885 | 2312 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/RZ0bApYd) |
+| 2026.12.30 12:06:56 | maello_bot | 2084 | 2327 | White | 600+0 | lost | Normal | [link](https://lichess.org/game/jl0p5iFo) |
+| 2026.12.30 12:23:03 | maello_bot | 2095 | 2205 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/VjmOvJFx) |
+| 2026.12.30 12:42:41 | Goldfish-Engine | 2199 | 2125 | White | 600+0 | lost | Normal | [link](https://lichess.org/game/W9Mv5hKi) |
+| 2026.12.30 12:55:20 | TomokoNN | 2187 | 2081 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/SzE6gZI0) |
+| 2026.12.30 13:16:56 | ratsu-bot | 2184 | 2145 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/k45yTHXA) |
+| 2026.12.30 13:37:52 | ratsu-bot | 2189 | 2109 | Black | 600+0 | won | Time forfeit | [link](https://lichess.org/game/cg34shnm) |
+| 2026.12.30 14:01:43 | Ptit-biscuit | 2194 | 2157 | White | 600+0 | lost | Normal | [link](https://lichess.org/game/HUhwuRgB) |
+| 2026.12.30 14:15:38 | AetherBot | 2128 | 2126 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/RN5MrP6x) |
+| 2026.12.30 14:35:51 | darwin-chess-bot | 2198 | 2096 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/S67cmJMU) |
+| 2026.12.30 14:54:54 | myChessJava | 2121 | 2076 | White | 600+0 | lost | Normal | [link](https://lichess.org/game/DoBpviir) |

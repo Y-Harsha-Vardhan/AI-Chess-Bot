@@ -1,0 +1,6 @@
+Model name:                              AMD EPYC 9V45 96-Core Processor
+bench depth 8 nodes 4482508 nps 11021170
+bench depth 8 nodes 4482508 nps 11281537
+bench depth 8 nodes 4482508 nps 11240704
+bench depth 8 nodes 4482508 nps 11061267
+bench depth 8 nodes 4482508 nps 11127023
