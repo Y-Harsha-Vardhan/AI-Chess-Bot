@@ -1,10 +1,9 @@
 {
   "games_per_machine": 150,
   "movetime": 50,
-  "seed": 40000,
+  "seed": 50000,
   "matches": [
-    {"name": "second tuning against the first", "machines": 16, "new": "this", "old": "2c98b1737f4d1653e5ddbb7d822ab8e8b8e5cc44"},
-    {"name": "Gen 3 against Gen 2", "machines": 8, "new": "this", "old": "gen-2"},
+    {"name": "Gen 3 against Gen 2", "machines": 16, "new": "this", "old": "gen-2"},
     {"name": "Gen 3 against Gen 2, 200 ms a move", "machines": 14, "new": "this", "old": "gen-2", "movetime": 200, "games": 60}
   ]
 }
