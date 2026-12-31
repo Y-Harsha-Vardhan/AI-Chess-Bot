@@ -34,6 +34,9 @@ const Table TABLES[] = {
 constexpr int PROFILE_SIZE = 13;  // rank 8, file 4, centre 1
 constexpr int PROFILES = 6 * PROFILE_SIZE;
 constexpr int THREADS = 4;
+// Pulls every number gently towards where it started, so that one seen in only a
+// thousand or so positions out of two million cannot run away.
+constexpr double PULL = 3e-9;
 
 int first_index(const Table &table) {
     int index = PROFILES;
@@ -216,6 +219,7 @@ int main(int argc, char **argv) {
         std::cerr << positions.size() << " positions, " << disagreements << " disagree with the engine: stopping\n";
         return 1;
     }
+    std::shuffle(positions.begin(), positions.end(), std::mt19937(1));
     const std::size_t training = positions.size() * 9 / 10;
 
     double k = std::log(10) / 400;
@@ -227,6 +231,7 @@ int main(int argc, char **argv) {
               << "before: training " << error(0, training, x, k) << ", held back "
               << error(training, positions.size(), x, k) << "\n";
 
+    const Numbers start = x;
     Numbers speed(x.size()), size(x.size());
     for (int round = 1; round <= rounds; round++) {
         Numbers slope(x.size());
@@ -234,6 +239,7 @@ int main(int argc, char **argv) {
         const double rate = round < rounds * 2 / 3 ? 1.0 : 0.2;
         for (std::size_t i = 0; i < x.size(); i++) {
             if (seen[i % n] < 200) continue;  // too rare to learn from
+            slope[i] += PULL * (x[i] - start[i]);
             speed[i] = 0.9 * speed[i] + 0.1 * slope[i];
             size[i] = 0.999 * size[i] + 0.001 * slope[i] * slope[i];
             x[i] -= rate * speed[i] / (1 - std::pow(0.9, round)) /

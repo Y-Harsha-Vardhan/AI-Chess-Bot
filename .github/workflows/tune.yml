@@ -35,7 +35,7 @@ jobs:
           set -o pipefail
           gunzip positions.txt.gz
           g++ -std=c++17 -O2 -pthread tune/tune.cpp -o tuner
-          ./tuner positions.txt 1500 2> >(tee log.txt >&2) > weights.txt
+          ./tuner positions.txt 800 2> >(tee log.txt >&2) > weights.txt
           { echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
