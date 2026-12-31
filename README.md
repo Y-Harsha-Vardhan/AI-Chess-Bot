@@ -57,9 +57,10 @@ archive/                Coursework (Week1-Week3) kept for history
 See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
 
 - **Search:** negamax alpha-beta, iterative deepening, quiescence search over
-  captures, null-move pruning, late move reductions, transposition table with
-  exact/lower/upper bounds, ordering by hash move, MVV-LVA captures and killer
-  moves. Thinks for 15 s on the first out-of-book move and 8 s thereafter; in
+  captures, null-move pruning, late move reductions, null-window search,
+  aspiration windows, futility pruning, transposition table with
+  exact/lower/upper bounds, ordering by hash move, MVV-LVA captures, killer
+  moves and history. Thinks for 15 s on the first out-of-book move and 8 s thereafter; in
   UCI mode the budget comes from the clock.
 - **Evaluation:** material (P 100, N 300, B 320, R 500, Q 900), a square profile
   per piece, and king placement, all blended between middlegame and endgame
@@ -69,7 +70,11 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
 
 ## Strength
 
-Against the version before the redesign (commit `cf38ca2`), over 200 games at
+Generation 2 (the current search) scored 86.7% against generation 1 over 1,200 games at
+50 ms per move, or +326 Elo in self-play, which exaggerates gains against other engines.
+Every idea was tested on its own; [`docs/DESIGN.md`](docs/DESIGN.md) has the results.
+
+Generation 1 against the version before the redesign (commit `cf38ca2`), over 200 games at
 50 ms per move from paired random book openings:
 
 ```

@@ -54,10 +54,14 @@ From `evaluate` and `evaluate_side` in `engine/engine.cpp`:
 `Searcher` in `engine/engine.cpp`: negamax with alpha-beta cutoffs.
 
 - **Iterative deepening** up to `MAX_DEPTH = 32`, with the clock checked inside the
-  search. An unfinished depth is discarded.
+  search. An unfinished depth's best move is used, since it can only confirm the last
+  depth's move or beat it.
 - **Quiescence search** (`quiesce`): captures, and all replies to check, are played
   out beyond the depth limit.
-- **Null-move pruning** and **late move reductions** (in `negamax`).
+- **Null-move pruning**, **late move reductions**, **null-window search**, **aspiration
+  windows** and **futility pruning** (in `negamax` and `search_near`).
+- **Static exchange evaluation** (`loses_material`): captures that lose material are
+  skipped in quiescence and tried last elsewhere.
 - **Transposition table** (`HashTable`): 16 MB, exact/lower/upper bounds.
 - **Move ordering** (`score_moves`): hash move, MVV-LVA captures, two killer moves
   per ply, then the rest.

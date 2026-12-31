@@ -25,7 +25,8 @@ drift apart. A unit test checks this on mirrored positions.
 `Searcher` runs negamax alpha-beta inside iterative deepening.
 
 - **Time limit:** the clock is read every 1,024 positions. When time runs out the
-  unfinished depth is thrown away and the last finished depth's move is played.
+  best move so far is played. The last depth's best move is always searched first,
+  so an unfinished depth can only confirm it or find a better one.
   Depth 1 always finishes, so there is always a move.
 - **Game clock:** a move's share is 1/40 of the time left, less what the
   connection costs per move (`Move Overhead`). No new depth starts once
@@ -35,6 +36,14 @@ drift apart. A unit test checks this on mirrored positions.
   position is quiet, so a piece is not counted as won when it can be taken
   straight back. The side to move may decline every capture, unless it is in
   check; then all its moves are searched.
+  Captures that lose material once every recapture is counted are skipped.
+- **Null-window search:** after the first move, the others are only asked whether
+  they are better, which is cheaper than an exact score. One that is gets searched again.
+- **Aspiration windows:** from depth 5 the search expects a score within 25
+  centipawns of the last depth's, and widens the range if it is wrong.
+- **Pruning near the horizon:** with six plies or fewer left, a side far enough ahead
+  is taken to stay ahead. With four or fewer, quiet moves that come very late or are too
+  far behind to catch up are skipped, but never a check, since it might be mate.
 - **Null-move pruning:** if a side could pass its turn and still be too well off
   for the opponent to allow the position, the line is cut short. This fails in
   zugzwang, where any move loses but passing would hold, so it is not used in
@@ -44,7 +53,8 @@ drift apart. A unit test checks this on mirrored positions.
 - **Hash table:** 2^20 slots of 16 bytes, 16 MB in total, fixed. An entry is kept
   only if it is a deeper result for the same position from the current search.
 - **Move ordering:** hash move, captures (most valuable victim, then least
-  valuable attacker), two killer moves per ply, then the rest. Moves are picked
+  valuable attacker), two killer moves per ply, quiet moves by how often they have
+  caused cutoffs (history), then captures that lose material. Moves are picked
   one at a time because a cutoff usually comes early.
 - **Mate scores** count plies from the root, so faster mates score higher. They
   are converted when stored in the hash table, where the same position can be
@@ -83,7 +93,7 @@ plays each opening twice with colours swapped. As a control, the engine scored
 | Skipping captures too small to matter, against searching them all | 200 | 46.0% | −28 (−71 to +15) |
 | Null-move pruning, against the engine without it | 300 | 58.2% | +57 (+21 to +95) |
 | Late move reductions, against the engine without them | 300 | 58.8% | +62 (+27 to +98) |
-| Current engine against the old engine | 200 | 99.0% | +798 (+679 to +1200) |
+| Engine at that point against the old engine | 200 | 99.0% | +798 (+679 to +1200) |
 | Pawn and file terms together, against none | 200 | 42.2% | −54 (−102 to −8) |
 | Passed pawns only (halved values), against none | 300 | 46.0% | −28 (−65 to +9) |
 | Isolated pawns only, against none | 300 | 45.7% | −30 (−67 to +6) |
@@ -91,7 +101,39 @@ plays each opening twice with colours swapped. As a control, the engine scored
 | Game clock rule, against an even split cut off mid-depth | 200 | 67.0% | +123 (+81 to +169) |
 | Planning for 40 more moves and the network delay, against 30 and no delay | 400 | 54.9% | +34 (+4 to +64) |
 
-So passed-pawn, isolated-pawn and open-file terms were written, tested and
+### Generation 2: searching deeper
+
+Ten search ideas were written behind switches, then each was switched off and played
+against the version with all ten. A minus means the idea was worth having. The null-window
+match had 400 games at 20 ms a move on a laptop; the rest had 1,200 at 50 ms on GitHub
+Actions (`.github/workflows/selfplay.yml`), where the engine scored 48.3% against itself
+(-28 to +5 Elo).
+
+| Switched off | Score | Elo (95% range) | Kept |
+|---|---:|---|---|
+| History ordering | 25.0% | −191 (−211 to −172) | yes |
+| Pruning near the horizon | 26.2% | −180 (−199 to −162) | yes |
+| Skipping losing captures | 39.7% | −73 (−90 to −56) | yes |
+| Null-window search | 41.8% | −58 (−88 to −28) | yes |
+| Aspiration windows | 43.3% | −47 (−64 to −30) | yes |
+| Best move of an unfinished depth | 47.7% | −16 (−32 to 0) | yes, after the retest below |
+| Hash table in quiescence | 49.5% | −3 (−20 to +13) | no |
+| Searching one ply deeper after a check | 51.1% | +8 (−9 to +24) | no |
+| Larger late move reductions | 51.1% | +8 (−8 to +24) | no |
+| Larger null-move reduction | 53.8% | +26 (+10 to +42) | no |
+
+| Match | Games | Score | Elo (95% range) |
+|---|---:|---:|---|
+| The six kept ideas against all ten | 1,200 | 51.1% | +8 (−9 to +24) |
+| Retest: six ideas without the unfinished depth's move, against with it | 2,400 | 47.2% | −20 (−31 to −8) |
+| Doing less wasted work (49% more positions a second), against before | 2,400 | 59.3% | +65 (+54 to +77) |
+| **Generation 2 against Generation 1** | 1,200 | 86.7% | +326 (+303 to +351) |
+
+Self-play between close relatives exaggerates gains, so this is not +326 on Lichess.
+
+### Evaluation terms that did not help
+
+From the first table: passed-pawn, isolated-pawn and open-file terms were written, tested and
 removed. Those tests predate quiescence search, so the terms may be worth
 retrying. Skipping small captures was removed for the same reason: it did not win.
 
@@ -125,6 +167,5 @@ Stockfish sets that scale at a slower time control, and it is not the Lichess sc
 - Quiescence search looks only at captures, so quiet threats just past the search
   depth are still missed.
 - Late move reductions can delay finding a quiet winning move by a ply or two.
-- No aspiration windows or principal variation search.
 - The profile numbers were chosen by hand, not tuned on data.
 - A search cannot be interrupted: UCI `stop` is ignored until it finishes.

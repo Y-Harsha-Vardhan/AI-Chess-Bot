@@ -1,0 +1,49 @@
+# Builds the browser version and tests it: the same moves and position counts as
+# the native engine, and a real page played in headless Chrome.
+
+name: Browser version
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["gen-*"]
+    paths: ["engine/**", "web/**", "tests/test_*.js", .github/workflows/web.yml]
+
+permissions:
+  contents: read
+
+env:
+  EMSCRIPTEN: 7.0.5
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Emscripten
+        run: |
+          git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSCRIPTEN" > /dev/null
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSCRIPTEN" > /dev/null
+
+      - name: Build
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh" 2> /dev/null
+          make web engine/engine_uci
+
+      - name: Same moves as the native engine
+        run: |
+          node tests/test_clock.js
+          node tests/test_web.js
+
+      - name: Play on the page in Chrome
+        run: node tests/test_page.js
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
+          path: web/dist/
