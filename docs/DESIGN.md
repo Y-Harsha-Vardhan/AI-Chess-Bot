@@ -12,10 +12,24 @@ and `book_probe.cpp` are thin programs around it. Move generation comes from
 - **Square profiles:** instead of a 64-number table per piece, each piece has a
   short profile: a bonus per rank, a bonus per distance from the middle files,
   and a pull towards the centre. The full tables are computed at compile time.
-  A profile is 13 numbers, so it can be read, explained and tuned by hand.
+  A profile is 13 numbers, so it can still be read and explained.
+- **King safety:** enemy pieces attacking the squares around the king and how many do,
+  the pawns sheltering it, enemy pawns advancing on it, and files by it with no pawns.
+- **Passed pawns:** by rank, more if the square in front is empty, and by how far each
+  king is from that square.
+- **Mobility:** by how many squares a piece can go to that are not its own side's or
+  guarded by an enemy pawn.
+- **Smaller terms:** isolated, doubled and guarded pawns, pawns attacking pieces, the
+  bishop pair, rooks on open files, and having the move.
 - **Tapering:** every positional term has a middlegame and an endgame value,
   blended by the material left. The king's profile is the clearest case: stay
   castled in the middlegame, walk to the centre in the endgame.
+
+The numbers were not typed in by hand; see "Generation 3" below. The features are
+described once, in `describe_pawns_and_king` and `describe_pieces`, and both the engine and
+the tuner read them there, so what is tuned is what is played. The first of the two depends
+only on pawns and kings, which seldom move, so `ScoreCache` remembers its result, along
+with the whole score of recent positions.
 
 Black uses White's tables through a vertical flip, so the two sides cannot
 drift apart. A unit test checks this on mirrored positions.
@@ -131,11 +145,43 @@ Actions (`.github/workflows/selfplay.yml`), where the engine scored 48.3% agains
 
 Self-play between close relatives exaggerates gains, so this is not +326 on Lichess.
 
-### Evaluation terms that did not help
+### Generation 3: understanding positions
+
+About five of generation 1's nine Lichess losses came from an exposed king and two from
+passed pawns, so those terms were added, with mobility and pawn structure. Their numbers
+come from data:
+
+1. `tune/generate.cpp` played 180,000 fast games of generation 2 against itself on GitHub
+   Actions and saved 2.03 million different calm positions with who won.
+2. `tune/tune.cpp` moved 408 numbers, the profiles included, to predict those results
+   better. The mean squared error on positions held back fell from 0.1307 to 0.1233.
+3. `tune/apply.py` put the numbers into the engine.
+
+Each group was then switched off, without tuning the rest again, so these figures probably
+flatter the terms a little (1,050 games each):
+
+| Switched off | Score | Elo (95% range) | Kept |
+|---|---:|---|---|
+| King safety | 38.1% | −84 (−103 to −66) | yes |
+| Passed pawns | 39.3% | −75 (−94 to −57) | yes |
+| Mobility | 40.0% | −70 (−87 to −53) | yes |
+| Pawn structure | 42.3% | −54 (−71 to −37) | yes |
+| Bishop pair, rook files, pawn threats | 44.6% | −38 (−55 to −21) | yes |
+
+| Match | Games | Score | Elo (95% range) |
+|---|---:|---:|---|
+| Remembering scores and faster bit counting, against before | 1,200 | 53.9% | +27 (+11 to +43) |
+| Tuning again on 2.16 million positions from generation 3's games, against the first tuning | 2,400 | 49.7% | −2 (−14 to +9), not kept |
+| **Generation 3 against generation 2** | 2,400 | 88.0% | +345 (+328 to +365) |
+| The same with 200 ms a move | 840 | 89.5% | +373 (+342 to +408) |
+
+As before, self-play exaggerates: this is not +345 on Lichess.
+
+### Evaluation terms that did not help at first
 
 From the first table: passed-pawn, isolated-pawn and open-file terms were written, tested and
-removed. Those tests predate quiescence search, so the terms may be worth
-retrying. Skipping small captures was removed for the same reason: it did not win.
+removed. Those tests predate quiescence search and used numbers picked by hand. With tuned
+numbers the same ideas won in generation 3. Skipping small captures was removed for the same reason: it did not win.
 
 Near 100% the Elo figure is very uncertain; read it as "far stronger".
 
@@ -167,5 +213,5 @@ Stockfish sets that scale at a slower time control, and it is not the Lichess sc
 - Quiescence search looks only at captures, so quiet threats just past the search
   depth are still missed.
 - Late move reductions can delay finding a quiet winning move by a ply or two.
-- The profile numbers were chosen by hand, not tuned on data.
+- The evaluation is a sum of separate terms, so it cannot see how they combine.
 - A search cannot be interrupted: UCI `stop` is ignored until it finishes.

@@ -31,6 +31,10 @@ web/                    Playable page: the engine as WebAssembly
   worker.js             runs the engine off the main thread
   index.html, app.js, style.css
 
+tune/                   Evaluation tuning
+  generate.cpp          saves positions from fast self-play games
+  tune.cpp, apply.py    find the best numbers and put them in the engine
+
 tests/                  Tests
   test_engine.cpp       unit tests for evaluation, search and book
   selfplay.py           match between two UCI engines
@@ -63,15 +67,19 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
   moves and history. Thinks for 15 s on the first out-of-book move and 8 s thereafter; in
   UCI mode the budget comes from the clock.
 - **Evaluation:** material (P 100, N 300, B 320, R 500, Q 900), a square profile
-  per piece, and king placement, all blended between middlegame and endgame
+  per piece, king safety, passed pawns, mobility and pawn structure, with numbers
+  tuned on two million self-play positions, all blended between middlegame and endgame
   values.
 - **Opening book:** Polyglot reader over 121,160 entries, choosing moves by
   weight and falling back to search when the position leaves the book.
 
 ## Strength
 
+Generation 3 (the current evaluation) scored 88.0% against generation 2 over 2,400 games at
+50 ms per move, or +345 Elo in self-play, which exaggerates gains against other engines.
+
 Generation 2 (the current search) scored 86.7% against generation 1 over 1,200 games at
-50 ms per move, or +326 Elo in self-play, which exaggerates gains against other engines.
+50 ms per move, or +326 Elo.
 Every idea was tested on its own; [`docs/DESIGN.md`](docs/DESIGN.md) has the results.
 
 Generation 1 against the version before the redesign (commit `cf38ca2`), over 200 games at

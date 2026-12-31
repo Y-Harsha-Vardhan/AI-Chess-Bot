@@ -37,7 +37,7 @@ file changes. `docs/DESIGN.md` explains how each part works.
 
 ## Evaluation function: every term
 
-From `evaluate` and `evaluate_side` in `engine/engine.cpp`:
+From `evaluate`, `describe_pawns_and_king` and `describe_pieces` in `engine/engine.cpp`:
 
 1. **Insufficient material** scores 0.
 2. **Material** (`PIECE_VALUE`): pawn 100, knight 300, bishop 320, rook 500, queen 900.
@@ -45,7 +45,11 @@ From `evaluate` and `evaluate_side` in `engine/engine.cpp`:
    from per-rank, per-file and centre bonuses, for all six pieces.
 4. **King placement by phase:** the king's profile rewards a castled king in the
    middlegame and a central king in the endgame.
-5. **Tapering:** 3 and 4 are blended by remaining material (`PHASE_WEIGHT`).
+5. **King safety** (`KING_...`), **passed pawns** (`PASSED_...`), **mobility**
+   (`..._MOBILITY`), **pawn structure** (`PAWN_...`), bishop pair, rook files, the move.
+6. **Tapering:** 3 to 5 are blended by remaining material (`PHASE_WEIGHT`).
+
+The numbers in 3 to 5 come from `tune/`: 2.03 million positions from 180,000 self-play games.
 
 ---
 
@@ -157,10 +161,9 @@ The following wordings are directly supported by what is in this repo
 right now:
 
 1. **"Built a C++ chess engine on top of a magic-bitboard move generator
-   (Disservin chess-library), with a hand-written evaluation covering
-   material, piece placement and king placement, blended between middlegame and
-   endgame."**
-   Supported by the evaluation section of `engine/engine.cpp`.
+   (Disservin chess-library), with an evaluation covering material, piece placement,
+   king safety, passed pawns and mobility, tuned on 2 million self-play positions."**
+   Supported by the evaluation section of `engine/engine.cpp` and by `tune/`.
 
 2. **"Designed an alpha-beta negamax search with iterative deepening,
    Zobrist-keyed transposition table, MVV-LVA capture ordering, and
