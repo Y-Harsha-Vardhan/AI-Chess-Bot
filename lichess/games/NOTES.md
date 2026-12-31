@@ -1,4 +1,12 @@
-These are all the games the account had played by 30 December 2026, in three sets.
+These are all the games the account had played by 31 December 2026, in four sets. The first
+three were played by generation 1 and the last by generation 2, so the table above mixes
+two versions. Against bots rated 2000-2199, ten games each:
+
+| Version | Won | Drawn | Lost | Score |
+|---|---:|---:|---:|---:|
+| Generation 1 | 2 | 0 | 8 | 20% |
+| Generation 2 (`gen-2`) | 6 | 2 | 2 | 70% |
+
 
 1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
    set was cut to 5 while the fifth was being played, because the opponents were too weak
@@ -7,8 +15,10 @@ These are all the games the account had played by 30 December 2026, in three set
    newer version that spends more of its clock.
 3. **Ten games against bots rated 2000-2199**, played on a GitHub Actions machine after
    the clock rule was changed to save more time for long games.
+4. **Ten games against bots rated 2000-2199**, played by generation 2 on a GitHub Actions
+   machine. An eleventh was cancelled because the opponent never moved.
 
-The `speed-*.txt` files have the speed of those two machines.
+The `speed-*.txt` files have the speed of the GitHub machines.
 
 The one loss in the second set was on time: a 130-move game with no time added per move, which Strategos
 rated as slightly in its favour when its clock ran out.
