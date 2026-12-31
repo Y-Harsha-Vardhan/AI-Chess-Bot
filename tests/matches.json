@@ -1,0 +1,18 @@
+{
+  "games": 1200,
+  "machines": 4,
+  "movetime": 50,
+  "seed": 1000,
+  "matches": [
+    {"name": "control: same engine twice", "new": 1023, "old": 1023},
+    {"name": "without history ordering", "new": 1021, "old": 1023},
+    {"name": "without skipping losing captures", "new": 1019, "old": 1023},
+    {"name": "without deeper late reductions", "new": 1015, "old": 1023},
+    {"name": "without pruning near the horizon", "new": 1007, "old": 1023},
+    {"name": "without check extension", "new": 991, "old": 1023},
+    {"name": "without aspiration windows", "new": 959, "old": 1023},
+    {"name": "without unfinished-depth moves", "new": 895, "old": 1023},
+    {"name": "without deeper null move", "new": 767, "old": 1023},
+    {"name": "without hash in quiescence", "new": 511, "old": 1023}
+  ]
+}

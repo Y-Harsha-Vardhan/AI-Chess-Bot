@@ -1,0 +1,75 @@
+# Plays the self-play matches listed in tests/matches.json, split over many machines.
+#
+# Runs when matches.json changes on a gen-* branch. Both engines in a game share
+# one machine, so a slow machine does not favour either side.
+
+name: Self-play
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["gen-*"]
+    paths: [tests/matches.json]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: plan
+        run: echo "jobs=$(python3 tests/matches.py plan)" >> "$GITHUB_OUTPUT"
+
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build both engines
+        run: |
+          g++ -std=c++17 -O2 -DSEARCH_IDEAS=${{ matrix.job.new }} engine/engine_uci.cpp -o new
+          g++ -std=c++17 -O2 -DSEARCH_IDEAS=${{ matrix.job.old }} engine/engine_uci.cpp -o old
+          python3 -m venv venv
+          venv/bin/pip install -q chess==1.11.2
+
+      - name: Play
+        run: |
+          venv/bin/python tests/selfplay.py ./new ./old --games ${{ matrix.job.games }} \
+            --movetime ${{ matrix.job.movetime }} --seed ${{ matrix.job.seed }} --workers 3 | tee ${{ matrix.job.id }}.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ matrix.job.id }}
+          path: ${{ matrix.job.id }}.txt
+
+  report:
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: true
+      - name: Add up the results
+        run: python3 tests/matches.py report results | tee -a "$GITHUB_STEP_SUMMARY"
