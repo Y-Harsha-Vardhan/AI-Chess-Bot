@@ -58,7 +58,7 @@ jobs:
           merge-multiple: true
       - name: Join, dropping repeated positions
         run: |
-          zcat parts/*.gz | sort -t';' -k1,1 -u | shuf --random-source=<(yes) > positions.txt
+          zcat parts/*.gz | sort -t';' -k1,1 -u > positions.txt
           { echo "positions: $(wc -l < positions.txt)"
             echo "White's results: $(cut -d';' -f2 positions.txt | sort | uniq -c | tr -s ' \n' ' ')"
           } | tee -a "$GITHUB_STEP_SUMMARY"
