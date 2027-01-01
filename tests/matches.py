@@ -4,7 +4,7 @@
     matches.py report FOLDER     add up the selfplay.py outputs saved in FOLDER
 
 Used by .github/workflows/selfplay.yml. "new" and "old" are each
-"this" for the engine in this commit, a git tag such as gen-1, or a full commit id.
+"this" for the engine in this commit, "this+NAME=1" for it with a macro defined, a git tag such as gen-1, or a full commit id.
 """
 
 import json

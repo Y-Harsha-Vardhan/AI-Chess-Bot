@@ -67,7 +67,7 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
 
 - **Search:** negamax alpha-beta, iterative deepening, quiescence search over
   captures, null-move pruning, late move reductions, null-window search,
-  aspiration windows, futility pruning, transposition table with
+  aspiration windows, futility pruning, singular moves, transposition table with
   exact/lower/upper bounds, ordering by hash move, MVV-LVA captures, killer
   moves and history. Thinks for 15 s on the first out-of-book move and 8 s thereafter; in
   UCI mode the budget comes from the clock.
@@ -78,6 +78,9 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
   weight and falling back to search when the position leaves the book.
 
 ## Strength
+
+The search retuned for the network scored 67.3% against generation 4 over 1,800 games at
+50 ms per move, or +125 Elo.
 
 Generation 4 (the neural network) scored 86.8% against generation 3 over 1,050 games at
 50 ms per move, or +327 Elo.
@@ -135,12 +138,12 @@ Latest result:
 
 ```
 Validated puzzles: 63
-Passes:            62
-Accuracy:          98.41%
+Passes:            63
+Accuracy:          100.00%
 ```
 
-The one it misses is a mate in 2 where it plays a forced mate in 3 instead: pruning lets it
-find the longer mate first, and it stops looking once it has one.
+Generations 3 and 4 missed one, playing a forced mate in 3 instead of the mate in 2; the
+retuned search finds it.
 
 See `tests/puzzle_results.txt` for the per-puzzle log and
 `docs/RESUME_EVIDENCE.md` for the honest reading of that number.

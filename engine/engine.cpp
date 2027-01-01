@@ -483,38 +483,6 @@ class HashTable {
 // 3. Search
 // ---------------------------------------------------------------------------
 
-// Ideas being tested, switched on with -DNAME=value. Only the ones that win stay.
-#ifndef LOG_REDUCTION
-#define LOG_REDUCTION 0
-#endif
-#ifndef DEEPER_NULL
-#define DEEPER_NULL 0
-#endif
-#ifndef IMPROVING
-#define IMPROVING 0
-#endif
-#ifndef NO_HASH_MOVE
-#define NO_HASH_MOVE 0
-#endif
-#ifndef CHECK_EXTENSION
-#define CHECK_EXTENSION 0
-#endif
-#ifndef REPLY_HISTORY
-#define REPLY_HISTORY 0
-#endif
-#ifndef SINGULAR
-#define SINGULAR 0
-#endif
-#ifndef SKIP_LOSING
-#define SKIP_LOSING 0
-#endif
-#ifndef SKIP_SMALL
-#define SKIP_SMALL 0
-#endif
-#ifndef MARGIN
-#define MARGIN 80
-#endif
-
 struct Limits {
     int depth       = MAX_DEPTH;
     int movetime_ms = 0;  // stop here, even in the middle of a depth; 0 means no limit
@@ -762,19 +730,20 @@ class Searcher {
         }
     }
 
-    // History: a quiet move that caused a cutoff is tried earlier from now on, and
-    // the quiet moves tried before it later. The closer a value is to the limit, the
-    // less it still moves, so it always stays below the killers.
-    // With REPLY_HISTORY the order also depends on the move being answered.
+    // A quiet move's place in the order: how it has done anywhere, and how it has done as a
+    // reply to the move just played.
     static int piece_to(const Board &board, Move move) {
         return 64 * int(board.at(move.from())) + move.to().index();
     }
     int quiet_order(const Board &board, Move move, int ply) const {
         const int habit = history_[int(board.sideToMove())][move.from().index()][move.to().index()];
-        if (!REPLY_HISTORY || ply == 0 || played_[ply - 1] < 0) return habit;
+        if (ply == 0 || played_[ply - 1] < 0) return habit;
         return (habit + replies_[768 * played_[ply - 1] + piece_to(board, move)]) / 2;
     }
 
+    // History: a quiet move that caused a cutoff is tried earlier from now on, and
+    // the quiet moves tried before it later. The closer a value is to the limit, the
+    // less it still moves, so it always stays below the killers.
     void learn(const Board &board, const Movelist &moves, int cutoff, int depth, int ply) {
         auto &table = history_[int(board.sideToMove())];
         const int bonus = std::min(16 * depth * depth, 1200);
@@ -782,7 +751,7 @@ class Searcher {
             if (board.isCapture(moves[i])) continue;
             int &value = table[moves[i].from().index()][moves[i].to().index()];
             value += (i == cutoff ? bonus : -bonus) - value * bonus / HISTORY_LIMIT;
-            if (REPLY_HISTORY && ply > 0 && played_[ply - 1] >= 0) {
+            if (ply > 0 && played_[ply - 1] >= 0) {
                 std::int16_t &reply = replies_[768 * played_[ply - 1] + piece_to(board, moves[i])];
                 reply = std::int16_t(reply + (i == cutoff ? bonus : -bonus) - reply * bonus / HISTORY_LIMIT);
             }
@@ -825,8 +794,8 @@ class Searcher {
         const bool exact = beta - alpha > 1;
         const int standing = in_check ? 0 : network_.score(board, ply);
         standing_[ply] = in_check ? INFINITE : standing;  // in check counts as not improving
-        const bool improving = IMPROVING && !in_check && ply >= 2 && standing > standing_[ply - 2];
-        if (NO_HASH_MOVE && !hash_move && ply > 0 && depth >= 4) depth--;
+        // Better than at this side's last turn? If not, late moves deserve less attention.
+        const bool improving = !in_check && ply >= 2 && standing > standing_[ply - 2];
 
         // Reverse futility: so far ahead this close to the horizon that the opponent
         // would not have allowed the position. Comes before the moves are listed to save
@@ -849,8 +818,7 @@ class Searcher {
         // pawns: that is where zugzwang lives, and passing would beat any move.
         if (may_pass && ply > 0 && !in_check && depth >= NULL_MOVE_DEPTH && beta < MATE_ZONE &&
             piece_count(board, board.sideToMove()) >= 2 && standing >= beta) {
-            const int more = DEEPER_NULL ? depth / 4 + std::min(2, (standing - beta) / 200) : 0;
-            const int reduced = std::max(0, depth - 1 - NULL_MOVE_REDUCTION - more);
+            const int reduced = std::max(0, depth - 1 - NULL_MOVE_REDUCTION);
             played_[ply] = -1;
             board.makeNullMove();
             const int score = -negamax(board, -beta, -beta + 1, reduced, ply + 1, false);
@@ -862,7 +830,7 @@ class Searcher {
         // Singular move: if every other move falls well short of the hash move's score, this
         // position hangs on that one move, so it is searched one ply deeper.
         int singular = 0;
-        if (SINGULAR && ply > 0 && ply < MAX_PLY / 2 && !excluded && depth >= 7 && hash_move &&
+        if (ply > 0 && ply < MAX_PLY / 2 && !excluded && depth >= SINGULAR_DEPTH && hash_move &&
             known.bound != Bound::Upper && known.depth >= depth - 3 && std::abs(int(known.score)) < MATE_ZONE) {
             const int target = known.score - 2 * depth;
             const int others = negamax(board, target - 1, target, (depth - 1) / 2, ply, false, hash_move);
@@ -888,7 +856,7 @@ class Searcher {
             // to catch up. Never a check, which might be mate.
             const bool hopeless = quiet && !exact && !in_check && depth <= SKIP_DEPTH && best_score > -MATE_ZONE &&
                                   std::abs(alpha) < MATE_ZONE &&
-                                  (i >= (4 + depth * depth) / (IMPROVING && !improving ? 2 : 1) || standing + 100 + 90 * depth <= alpha);
+                                  (i >= (4 + depth * depth) / (improving ? 1 : 2) || standing + 100 + 90 * depth <= alpha);
             if (hopeless && !filtered) {
                 // Every quiet move still to come is as hopeless, so pass over all of
                 // those that cannot give check at once instead of sorting them.
@@ -905,30 +873,22 @@ class Searcher {
                     continue;
                 }
             }
-            const bool losing = SKIP_LOSING && !exact && !in_check && depth <= SKIP_DEPTH && best_score > -MATE_ZONE &&
-                                std::abs(alpha) < MATE_ZONE && move.score() < -CAPTURE / 2 && board.isCapture(move);
             const int habit = quiet ? quiet_order(board, move, ply) : 0;
             played_[ply] = piece_to(board, move);
             board.makeMove(move);
-            if ((hopeless || losing) && !board.inCheck()) {
+            if (hopeless && !board.inCheck()) {
                 board.unmakeMove(move);
                 continue;
             }
             hash_.prefetch(board.hash());
             int score = alpha + 1;
-            int next = depth - 1;
-            if (move.move() == hash_move) next += singular;
-            if (CHECK_EXTENSION && board.inCheck() && ply < MAX_PLY / 2 && next == depth - 1) next++;
-            if (LOG_REDUCTION) {
-                if (quiet && i >= 3 && depth >= LATE_MOVE_DEPTH && !in_check && !board.inCheck()) {
-                    int reduction = reduction_[std::min(depth, 31)][std::min<int>(i, 63)] - exact - habit / 3500;
-                    if (IMPROVING && !improving) reduction++;
-                    reduction = std::clamp(reduction, 0, depth - 2);
-                    if (reduction > 0) score = -negamax(board, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
-                }
-            } else if (quiet && i >= LATE_MOVE && depth >= LATE_MOVE_DEPTH && !in_check && !board.inCheck()) {
-                const int reduction = i >= VERY_LATE_MOVE && depth > LATE_MOVE_DEPTH ? 2 : 1;
-                score = -negamax(board, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
+            const int next = depth - 1 + (move.move() == hash_move ? singular : 0);
+            if (quiet && i >= LATE_MOVE && depth >= LATE_MOVE_DEPTH && !in_check && !board.inCheck()) {
+                // Less where exact scores are needed or the move has done well before, more
+                // if the side to move is not getting anywhere.
+                const int reduction = std::clamp(reduction_[std::min(depth, 31)][std::min<int>(i, 63)] - exact -
+                                                 habit / (HISTORY_LIMIT / 2) + !improving, 0, depth - 2);
+                if (reduction > 0) score = -negamax(board, -alpha - 1, -alpha, depth - 1 - reduction, ply + 1);
             }
             // Null window: after the first move, only ask whether this one is better. The
             // exact score is worked out only if it is.
@@ -987,19 +947,10 @@ class Searcher {
             chess::movegen::legalmoves<chess::movegen::MoveGenType::CAPTURE>(moves, board);
         }
 
-        const int standing_pat = best_score;
         score_moves(board, moves, 0, ply);
         for (int i = 0; i < moves.size(); i++) {
             const Move move = take_best(board, moves, i);
             if (!in_check && move.score() < 0) break;  // only losing captures are left
-            if (SKIP_SMALL && !in_check && move.typeOf() == Move::NORMAL && std::abs(alpha) < MATE_ZONE) {
-                static constexpr int VALUE[6] = {100, 320, 330, 500, 900, 0};
-                const int hope = standing_pat + VALUE[int(board.at<PieceType>(move.to()))] + 200;
-                if (hope <= alpha) {
-                    best_score = std::max(best_score, hope);
-                    continue;
-                }
-            }
             played_[ply] = piece_to(board, move);
             board.makeMove(move);
             const int score = -quiesce(board, -beta, -alpha, ply + 1);
@@ -1022,14 +973,14 @@ class Searcher {
     static constexpr int CAPTURE = 10000;
     static constexpr int NULL_MOVE_DEPTH = 3;
     static constexpr int NULL_MOVE_REDUCTION = 2;
-    static constexpr int LATE_MOVE = 4;        // moves searched normally before reducing
-    static constexpr int VERY_LATE_MOVE = 12;  // from here on, reduce by two
+    static constexpr int LATE_MOVE = 3;        // moves searched normally before reducing
     static constexpr int LATE_MOVE_DEPTH = 3;
+    static constexpr int SINGULAR_DEPTH = 7;
     static constexpr int ASPIRATION_DEPTH = 5;
     static constexpr int ASPIRATION_MARGIN = 25;
     static constexpr int ASPIRATION_LIMIT = 500;  // past this, search the full range
     static constexpr int FUTILE_DEPTH = 6;
-    static constexpr int FUTILE_MARGIN = MARGIN;      // centipawns per ply left
+    static constexpr int FUTILE_MARGIN = 80;      // centipawns per ply left
     static constexpr int SKIP_DEPTH = 4;
     static constexpr int HISTORY_LIMIT = 7000;
 

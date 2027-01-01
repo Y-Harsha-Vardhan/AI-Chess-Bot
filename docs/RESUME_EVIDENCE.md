@@ -121,15 +121,15 @@ Run with `python3 test_puzzles.py` (engine queried via UCI with
 
 ```
 Validated puzzles: 63
-Passes: 62
-Accuracy: 98.41%
+Passes: 63
+Accuracy: 100.00%
 ```
 
 Breakdown by source:
 
 | Source | Type | Count | Pass |
 |---|---|---:|---:|
-| SC.01–26 (SparkChess archive, mate-in-2) | tactical | 26 | 25 |
+| SC.01–26 (SparkChess archive, mate-in-2) | tactical | 26 | 26 |
 | M1.* / M2.* (textbook back-rank mates) | mate-in-1/2 | 7 | 7 |
 | GEN.01–30 (programmatically verified K+Q vs K and K+2R vs K mates) | mate-in-1 | 30 | 30 |
 
@@ -146,8 +146,8 @@ Full per-puzzle log: `tests/puzzle_results.txt`.
 
 - The **26 SparkChess mate-in-2 puzzles** are the only non-trivial tactical
   evidence — middlegame positions with real defensive resources for the
-  loser. The engine solves 25 at 2.5 s/move; in the other (SC.19) it plays a forced
-  mate in 3 instead of the mate in 2. This is the data
+  loser. The engine solves all of them at 2.5 s/move. Generations 3 and 4 missed one
+  (SC.19), playing a forced mate in 3 instead of the mate in 2. This is the data
   point worth quoting on a resume.
 - The **30 GEN positions** are easy K+Q-vs-K and K+R+R-vs-K endgames; any
   alpha-beta engine searching past depth 2 will solve them. They make
@@ -175,7 +175,7 @@ right now:
 
 2. **"Designed an alpha-beta negamax search with iterative deepening,
    Zobrist-keyed transposition table, MVV-LVA capture ordering, and
-   killer-move heuristic; solves 25 of 26 published mate-in-2 puzzles
+   killer-move heuristic; solves 26 published mate-in-2 puzzles
    with 2.5 s per move."**
    Supported by `Searcher`, `tests/puzzles.txt` (SC.01–26),
    `tests/test_puzzles.py`, `tests/puzzle_results.txt`.

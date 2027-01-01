@@ -76,12 +76,19 @@ drift apart. A unit test checks this on mirrored positions.
   zugzwang, where any move loses but passing would hold, so it is not used in
   check or with fewer than two pieces besides king and pawns.
 - **Late move reductions:** good ordering puts the best move early, so later quiet
-  moves get a shallower search first, and a full one only if they beat alpha.
+  moves get a shallower search first, and a full one only if they beat alpha. The reduction
+  grows with the depth and the move number, and shrinks for moves with a good history.
+- **Improving:** if the side to move stands no better than at its last turn, late moves are
+  reduced more and skipped sooner.
+- **Singular moves:** if every other move falls well short of the remembered best one, the
+  position depends on that move, so it is searched one ply deeper. If others are good enough
+  too, the line is cut short.
 - **Hash table:** 2^20 slots of 16 bytes, 16 MB in total, fixed. An entry is kept
   only if it is a deeper result for the same position from the current search.
 - **Move ordering:** hash move, captures (most valuable victim, then least
   valuable attacker), two killer moves per ply, quiet moves by how often they have
-  caused cutoffs (history), then captures that lose material. Moves are picked
+  caused cutoffs, in general and as a reply to the move just played (history), then captures
+  that lose material. Moves are picked
   one at a time because a cutoff usually comes early.
 - **Mate scores** count plies from the root, so faster mates score higher. They
   are converted when stored in the hash table, where the same position can be
@@ -224,6 +231,34 @@ so it may have more to give.
 The first collection of positions was wasteful: the engine always answers a position the
 same way, and with two random opening moves about half the games started alike. Four random
 moves make 98% of the openings different.
+
+### Retuning the search for the network
+
+The search still had the settings chosen for generation 2's evaluation. Each idea was added
+alone and played 1,500 games at 50 ms a move against generation 4:
+
+| Added | Score | Elo (95% range) | Kept |
+|---|---:|---|---|
+| Singular move one ply deeper | 58.3% | +58 (+45 to +71) | yes |
+| History of replies | 53.6% | +25 (+12 to +38) | yes |
+| Improving | 52.7% | +19 (+6 to +32) | yes |
+| Reductions that grow with depth and move number | 52.4% | +16 (+3 to +30) | yes |
+| One ply deeper after a check | 51.7% | +12 (−1 to +25) | no, see below |
+| Deeper null move | 51.1% | +7 (−6 to +20) | no, see below |
+| Futility margin 60 instead of 80 | 50.5% | +4 (−9 to +17) | no |
+| One ply shallower without a remembered move | 50.1% | +1 (−13 to +14) | no |
+| Skipping small captures | 49.2% | −6 (−19 to +8) | no |
+| Futility margin 110 | 47.7% | −16 (−29 to −3) | no |
+| Skipping losing captures near the horizon | 47.6% | −17 (−30 to −4) | no |
+
+| Match | Games | Score | Elo (95% range) |
+|---|---:|---:|---|
+| **The four kept ideas together against generation 4** | 1,800 | 67.3% | +125 (+113 to +138) |
+| The same with 200 ms a move | 1,200 | 69.4% | +142 (+128 to +157) |
+| Adding one ply deeper after a check, against the four | 2,100 | 47.6% | −17 (−27 to −6) |
+| Adding deeper null move, against the four | 2,100 | 51.3% | +9 (−2 to +20) |
+| The four without growing reductions, against the four | 1,800 | 45.7% | −30 (−42 to −18) |
+| The four without improving, against the four | 1,800 | 45.3% | −33 (−44 to −21) |
 
 ### Evaluation terms that did not help at first
 

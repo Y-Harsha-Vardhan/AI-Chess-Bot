@@ -1,9 +1,9 @@
 Strategos puzzle test results
 Movetime per puzzle: 2500 ms
 Validated puzzles: 63  (skipped at load: 6)
-Passes: 62
-Accuracy: 98.41%
-Wall time: 0.3 s
+Passes: 63
+Accuracy: 100.00%
+Wall time: 0.8 s
 
 SKIP M1.03: bad SAN 'Qd8#': illegal san: 'Qd8#' in 3qk3/3ppp2/8/8/8/8/3PPP2/3QK2R w K - 0 1
 SKIP M1.M2.bad: bad SAN 'Nxg6#': illegal san: 'Nxg6#' in 6rk/5Npp/8/8/8/8/5PPP/6K1 w - - 0 1
@@ -30,7 +30,7 @@ PASS  SC.15    M2  FEN=r2k2nr/pp1b1Q1p/2n4b/3N4/3q4/3P4/PPP3PP/4RR1K w - - 0 1  
 PASS  SC.16    M2  FEN=1r3rk1/1pnnq1bR/p1pp2B1/P2P1p2/1PP1pP2/2B3P1/5PK1/2Q4R w - - 0 1  expected=h7h8  engine=h7h8
 PASS  SC.17    M2  FEN=1r3k2/2n1p1b1/3p2QR/p1pq1pN1/bp6/7P/2P2PP1/4RBK1 w - - 0 1  expected=h6h8  engine=h6h8
 PASS  SC.18    M2  FEN=r2q1k1r/ppp1bB1p/2np4/6N1/3PP1bP/8/PPP5/RNB2RK1 w - - 0 1  expected=g5e6  engine=g5e6
-FAIL  SC.19    M2  FEN=r2qrb2/p1pn1Qp1/1p4Nk/4PR2/3n4/7N/P5PP/R6K w - - 0 1  expected=g6e7  engine=g6f8
+PASS  SC.19    M2  FEN=r2qrb2/p1pn1Qp1/1p4Nk/4PR2/3n4/7N/P5PP/R6K w - - 0 1  expected=g6e7  engine=g6e7
 PASS  SC.20    M2  FEN=r4br1/3b1kpp/1q1P4/1pp1RP1N/p7/6Q1/PPB3PP/2KR4 w - - 0 1  expected=g3g6  engine=g3g6
 PASS  SC.21    M2  FEN=4r1k1/5ppp/pp6/2pp4/3b2bq/BQN5/PPP2PPP/5RK1 b - - 0 1  expected=h4f2  engine=h4f2
 PASS  SC.22    M2  FEN=4k2r/1q1p1pp1/p3p3/1pb1P3/2r3P1/P1N1P2p/1PP1Q2P/2R1R1K1 b k - 0 1  expected=c5e3  engine=c5e3

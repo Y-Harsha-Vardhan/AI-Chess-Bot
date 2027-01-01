@@ -1,45 +1,29 @@
 {
   "games_per_machine": 150,
   "movetime": 50,
-  "seed": 90000,
+  "seed": 120000,
   "matches": [
     {
-      "name": "Four winners together against Gen 4",
-      "machines": 12,
-      "new": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1",
-      "old": "this"
+      "name": "Gen 4 with the retuned search against Gen 4",
+      "machines": 14,
+      "new": "this",
+      "old": "gen-4"
     },
     {
       "name": "The same, 200 ms a move",
       "machines": 12,
-      "new": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1",
-      "old": "this",
+      "new": "this",
+      "old": "gen-4",
       "movetime": 200,
       "games": 100
     },
     {
-      "name": "Adding one ply deeper after a check, against the four",
-      "machines": 14,
-      "new": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1+CHECK_EXTENSION=1",
-      "old": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1"
-    },
-    {
-      "name": "Adding deeper null move, against the four",
-      "machines": 14,
-      "new": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1+DEEPER_NULL=1",
-      "old": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1"
-    },
-    {
-      "name": "The four without growing reductions, against the four",
-      "machines": 12,
-      "new": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1",
-      "old": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1"
-    },
-    {
-      "name": "The four without improving, against the four",
-      "machines": 12,
-      "new": "this+SINGULAR=1+REPLY_HISTORY=1+LOG_REDUCTION=1",
-      "old": "this+SINGULAR=1+REPLY_HISTORY=1+IMPROVING=1+LOG_REDUCTION=1"
+      "name": "Gen 4 with the retuned search against Gen 3, 200 ms a move",
+      "machines": 10,
+      "new": "this",
+      "old": "gen-3",
+      "movetime": 200,
+      "games": 100
     }
   ]
 }
