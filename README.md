@@ -79,8 +79,8 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
 
 ## Strength
 
-The search retuned for the network scored 67.3% against generation 4 over 1,800 games at
-50 ms per move, or +125 Elo.
+Generation 4.1 (the search retuned for the network) scored 64.8% against generation 4 over
+2,100 games at 50 ms per move, or +106 Elo.
 
 Generation 4 (the neural network) scored 86.8% against generation 3 over 1,050 games at
 50 ms per move, or +327 Elo.

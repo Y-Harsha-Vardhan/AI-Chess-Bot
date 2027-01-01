@@ -232,7 +232,7 @@ The first collection of positions was wasteful: the engine always answers a posi
 same way, and with two random opening moves about half the games started alike. Four random
 moves make 98% of the openings different.
 
-### Retuning the search for the network
+### Generation 4.1: retuning the search for the network
 
 The search still had the settings chosen for generation 2's evaluation. Each idea was added
 alone and played 1,500 games at 50 ms a move against generation 4:
@@ -253,12 +253,21 @@ alone and played 1,500 games at 50 ms a move against generation 4:
 
 | Match | Games | Score | Elo (95% range) |
 |---|---:|---:|---|
-| **The four kept ideas together against generation 4** | 1,800 | 67.3% | +125 (+113 to +138) |
+| The four kept ideas together against generation 4 | 1,800 | 67.3% | +125 (+113 to +138) |
 | The same with 200 ms a move | 1,200 | 69.4% | +142 (+128 to +157) |
 | Adding one ply deeper after a check, against the four | 2,100 | 47.6% | −17 (−27 to −6) |
 | Adding deeper null move, against the four | 2,100 | 51.3% | +9 (−2 to +20) |
 | The four without growing reductions, against the four | 1,800 | 45.7% | −30 (−42 to −18) |
 | The four without improving, against the four | 1,800 | 45.3% | −33 (−44 to −21) |
+
+The ideas were picked because they scored well, which flatters them, so the finished version
+was played again on new openings:
+
+| Match | Games | Score | Elo (95% range) |
+|---|---:|---:|---|
+| **Generation 4.1 against generation 4** | 2,100 | 64.8% | +106 (+95 to +118) |
+| The same with 200 ms a move | 1,200 | 66.6% | +120 (+106 to +134) |
+| Generation 4.1 against generation 3, 200 ms a move | 1,000 | 93.8% | +472 (+440 to +510) |
 
 ### Evaluation terms that did not help at first
 
