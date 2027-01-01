@@ -37,6 +37,9 @@ file changes. `docs/DESIGN.md` explains how each part works.
 
 ## Evaluation function: every term
 
+Generation 4 plays with a neural network instead (`NetworkScorer`); this is the evaluation
+written by hand that it replaced.
+
 From `evaluate`, `describe_pawns_and_king` and `describe_pieces` in `engine/engine.cpp`:
 
 1. **Insufficient material** scores 0.

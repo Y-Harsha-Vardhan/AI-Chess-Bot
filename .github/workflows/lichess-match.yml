@@ -89,7 +89,7 @@ jobs:
           for rating in "$MIN_RATING" "$MAX_RATING"; do
             [[ "$rating" =~ ^[0-9]+$ ]] || { echo "::error::Ratings must be whole numbers"; exit 1; }
           done
-          rm -f lichess/games/*.pgn lichess/games/NOTES.md   # report this run only
+          rm -f lichess/games/*.pgn lichess/games/NOTES.md lichess/games/speed-gen*   # report this run only
           sed -e "s#/path/to/AI-Chess-Bot#$PWD#" \
               -e "s/^\( *\(opponent_\)\?min_rating:\).*/\1 $MIN_RATING/" \
               -e "s/^\( *\(opponent_\)\?max_rating:\).*/\1 $MAX_RATING/" \
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install --quiet python-chess && rm -f lichess/games/*.pgn lichess/games/*.txt lichess/games/*.md
+      - run: pip install --quiet chess && rm -f lichess/games/*.pgn lichess/games/*.txt lichess/games/*.md
       - uses: actions/download-artifact@v7
         with:
           pattern: lichess-games-*
@@ -127,7 +127,7 @@ jobs:
         env:
           BOT: ${{ inputs.bot }}
         run: |
-          cp parts/*/*.pgn parts/*/speed-*.txt lichess/games/
+          cp parts/*/*.pgn parts/*/speed-[0-9].txt lichess/games/
           python lichess/results.py "$BOT" && cat lichess/games/README.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
