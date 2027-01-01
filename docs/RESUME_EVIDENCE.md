@@ -118,15 +118,15 @@ Run with `python3 test_puzzles.py` (engine queried via UCI with
 
 ```
 Validated puzzles: 63
-Passes: 63
-Accuracy: 100.00%
+Passes: 62
+Accuracy: 98.41%
 ```
 
 Breakdown by source:
 
 | Source | Type | Count | Pass |
 |---|---|---:|---:|
-| SC.01–26 (SparkChess archive, mate-in-2) | tactical | 26 | 26 |
+| SC.01–26 (SparkChess archive, mate-in-2) | tactical | 26 | 25 |
 | M1.* / M2.* (textbook back-rank mates) | mate-in-1/2 | 7 | 7 |
 | GEN.01–30 (programmatically verified K+Q vs K and K+2R vs K mates) | mate-in-1 | 30 | 30 |
 
@@ -139,17 +139,18 @@ non-mating moves as FAIL).
 
 Full per-puzzle log: `tests/puzzle_results.txt`.
 
-### Honest reading of the 100% number
+### Honest reading of that number
 
 - The **26 SparkChess mate-in-2 puzzles** are the only non-trivial tactical
   evidence — middlegame positions with real defensive resources for the
-  loser. The engine solves all of them at 2.5 s/move. This is the data
+  loser. The engine solves 25 at 2.5 s/move; in the other (SC.19) it plays a forced
+  mate in 3 instead of the mate in 2. This is the data
   point worth quoting on a resume.
 - The **30 GEN positions** are easy K+Q-vs-K and K+R+R-vs-K endgames; any
   alpha-beta engine searching past depth 2 will solve them. They make
   the suite hit the "≥50 puzzles" target the resume claim implies, but
   they are not by themselves strong evidence of evaluation quality.
-- 100% on this suite **does not generalize to arbitrary tactics**: the
+- The score on this suite **does not generalize to arbitrary tactics**: the
   suite was deliberately bounded at mate-in-2 and does not test longer
   combinations.
 
