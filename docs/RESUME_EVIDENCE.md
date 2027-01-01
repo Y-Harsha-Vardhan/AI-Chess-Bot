@@ -166,10 +166,14 @@ right now:
    king safety, passed pawns and mobility, tuned on 2 million self-play positions."**
    Supported by the evaluation section of `engine/engine.cpp` and by `tune/`.
 
+   **For generation 4:** "Trained a neural network evaluation on 36 million positions from
+   the engine's own games; it scored 86.8% against the hand-written evaluation over 1,050
+   games." Supported by `nnue/`, `NetworkScorer` and "Generation 4" in `docs/DESIGN.md`.
+
 2. **"Designed an alpha-beta negamax search with iterative deepening,
    Zobrist-keyed transposition table, MVV-LVA capture ordering, and
-   killer-move heuristic; solves 26 published mate-in-2 puzzles at 100 %
-   accuracy with 2.5 s per move."**
+   killer-move heuristic; solves 25 of 26 published mate-in-2 puzzles
+   with 2.5 s per move."**
    Supported by `Searcher`, `tests/puzzles.txt` (SC.01–26),
    `tests/test_puzzles.py`, `tests/puzzle_results.txt`.
 
@@ -193,12 +197,16 @@ On 30 December 2026, Strategos (`novastorm37`) played three sets of rated 10-min
 
 The games, ratings and links are in [`lichess/games/README.md`](../lichess/games/README.md).
 
+Those were generation 1. Against bots rated 2000-2199, generation 2 scored 7 out of 10 and
+generation 3 scored 8.5 out of 10 (8 wins, 1 draw, 1 loss).
+
 **Supported wording:** "scored 8.5/10 (8 wins, 1 draw, 1 loss) in rated games against
-Lichess bots rated 1800-1999".
+Lichess bots rated 2000-2199" (generation 3).
 
 **Not supported:**
 
-- Any rating for Strategos itself. The account's rating is still provisional.
-- Beating bots rated 2000 or more on Lichess: it scored 2 out of 10.
+- Any rating for Strategos itself. The account's rating is shared by all
+  generations.
+- Anything about generation 4 on Lichess until its own games are in.
 - Strength against humans, which has not been tested.
 - The same strength in the browser, where it has less time per move.

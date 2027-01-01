@@ -6,7 +6,20 @@ and `book_probe.cpp` are thin programs around it. Move generation comes from
 
 ## Evaluation
 
-`evaluate` returns centipawns for the side to move.
+Since generation 4 the search scores positions with a small neural network, in
+`NetworkScorer`:
+
+- **Inputs:** 768 switches, one for each piece type, colour and square.
+- **Hidden layer:** 128 sums, worked out twice with the same weights: once as seen by the
+  side to move and once by the other side. Each is limited to 0-1 and squared.
+- **Output:** one number, scaled to centipawns.
+- **Speed:** a move changes only a few inputs, so the sums are updated instead of worked out
+  again. Weights are whole numbers, kept in the generated file `engine/network.hpp`.
+
+It learned from the engine's own games; see "Generation 4" below. The evaluation written by
+hand, `evaluate`, is described in the rest of this section. It is no longer used in play, but
+it produced the games the network learned from, and the trainer compares against it.
+It returns centipawns for the side to move.
 
 - **Material:** pawn 100, knight 300, bishop 320, rook 500, queen 900.
 - **Square profiles:** instead of a 64-number table per piece, each piece has a
@@ -178,6 +191,39 @@ flatter the terms a little (1,050 games each):
 
 As before, self-play exaggerates: this is not +345 on Lichess. There, generation 3 scored
 8.5/10 against bots rated 2000-2199, after 2/10 and 7/10 for the first two generations.
+
+### Generation 4: a neural network
+
+1. Generation 3 played about 2.3 million fast games against itself on GitHub Actions, and
+   36.4 million different positions were kept, each with who won and the search's score.
+2. `nnue/train.py` trained five networks for five hours each on GitHub's ordinary
+   processors. They differ in size and in how much they learn from who won, as against the
+   search's score.
+3. Each played 1,050 games against generation 3 at 50 ms a move:
+
+| Hidden sums | Learns from who won | Score | Elo (95% range) |
+|---:|---:|---:|---|
+| 64 | 30% | 87.6% | +339 (+314 to +367) |
+| 128 | 30% | 85.9% | +313 (+289 to +340) |
+| 256 | 30% | 87.8% | +342 (+318 to +370) |
+| 128 | not at all | 83.2% | +278 (+256 to +303) |
+| **128** | **60%** | 86.8% | +327 (+303 to +355) |
+
+Those are too close to choose from, so the best three played each other at 200 ms a move:
+
+| Match | Games | Score | Elo (95% range) |
+|---|---:|---:|---|
+| 128 (60%) against 64 | 1,300 | 54.7% | +32 (+19 to +46) |
+| 128 (60%) against 256 | 1,300 | 51.2% | +9 (−5 to +23) |
+| 256 against 64 | 1,300 | 53.8% | +27 (+13 to +41) |
+
+The first two are a tie within the margin of error. 128 was chosen because it is half the
+size and faster. The larger one saw its data only 13 times in the five hours, against 26,
+so it may have more to give.
+
+The first collection of positions was wasteful: the engine always answers a position the
+same way, and with two random opening moves about half the games started alike. Four random
+moves make 98% of the openings different.
 
 ### Evaluation terms that did not help at first
 

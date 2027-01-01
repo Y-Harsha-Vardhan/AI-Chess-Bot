@@ -2,8 +2,8 @@
 
 A C++ chess engine. Negamax alpha-beta search with iterative deepening and a
 hard time limit, a fixed-size Zobrist-keyed transposition table, MVV-LVA and
-killer-move ordering, an evaluation that blends middlegame and endgame scores,
-and a Polyglot opening-book reader. Built on the
+killer-move ordering, a small neural network that learned to judge positions from
+the engine's own games, and a Polyglot opening-book reader. Built on the
 [Disservin chess-library](https://github.com/Disservin/chess-library)
 (magic-bitboard move generation, FEN, UCI helpers).
 
@@ -21,6 +21,7 @@ make book             # prints opening-book sanity-probe output
 ```
 engine/                 C++ source
   engine.cpp            search + evaluation + interactive game loop
+  network.hpp           the neural network's weights (generated)
   engine_uci.cpp        UCI wrapper for puzzle tests and Lichess play
   book_probe.cpp        standalone Polyglot book sanity check
   chess.hpp             Disservin chess-library v0.6.51 (single header)
@@ -34,6 +35,10 @@ web/                    Playable page: the engine as WebAssembly
 tune/                   Evaluation tuning
   generate.cpp          saves positions from fast self-play games
   tune.cpp, apply.py    find the best numbers and put them in the engine
+
+nnue/                   Neural network training
+  pack.cpp, train.py    prepare the positions and train on them
+  to_header.py          puts a trained network in the engine
 
 tests/                  Tests
   test_engine.cpp       unit tests for evaluation, search and book
@@ -66,16 +71,18 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
   exact/lower/upper bounds, ordering by hash move, MVV-LVA captures, killer
   moves and history. Thinks for 15 s on the first out-of-book move and 8 s thereafter; in
   UCI mode the budget comes from the clock.
-- **Evaluation:** material (P 100, N 300, B 320, R 500, Q 900), a square profile
-  per piece, king safety, passed pawns, mobility and pawn structure, with numbers
-  tuned on two million self-play positions, all blended between middlegame and endgame
-  values.
+- **Evaluation:** a neural network with 768 inputs and 128 hidden sums for each side's
+  view, trained on 36 million positions from the engine's own games and updated move by
+  move. The tuned, hand-written evaluation it replaced is still in the source.
 - **Opening book:** Polyglot reader over 121,160 entries, choosing moves by
   weight and falling back to search when the position leaves the book.
 
 ## Strength
 
-Generation 3 (the current evaluation) scored 88.0% against generation 2 over 2,400 games at
+Generation 4 (the neural network) scored 86.8% against generation 3 over 1,050 games at
+50 ms per move, or +327 Elo.
+
+Generation 3 (the tuned evaluation) scored 88.0% against generation 2 over 2,400 games at
 50 ms per move, or +345 Elo in self-play, which exaggerates gains against other engines.
 
 Generation 2 (the current search) scored 86.7% against generation 1 over 1,200 games at

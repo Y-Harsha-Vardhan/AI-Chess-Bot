@@ -14,9 +14,14 @@ on:
         default: novastorm37
         required: true
       games:
-        description: Number of games
+        description: Games in each part (about 10 fit in one job)
         default: "10"
         required: true
+      parts:
+        description: Parts, played one after another
+        type: choice
+        default: "[1]"
+        options: ["[1]", "[1,2]", "[1,2,3,4,5]"]
       min_rating:
         description: Weakest opponent
         default: "1800"
@@ -40,6 +45,11 @@ jobs:
   play:
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      max-parallel: 1  # the account can only be in one place
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
     env:
       BOT: ${{ inputs.bot }}
       GAMES: ${{ inputs.games }}
@@ -60,7 +70,7 @@ jobs:
           make engine/engine_uci
           { lscpu | grep 'Model name'
             for run in 1 2 3 4 5; do printf 'bench 8\nquit\n' | engine/engine_uci | tail -1; done
-          } | tee lichess/games/speed.txt
+          } | tee lichess/games/speed-${{ matrix.part }}.txt
 
       - name: Install lichess-bot
         run: |
@@ -93,6 +103,33 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: lichess-games
+          name: lichess-games-${{ matrix.part }}
           path: lichess/games/
           if-no-files-found: ignore
+
+  report:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install --quiet python-chess && rm -f lichess/games/*.pgn lichess/games/*.txt lichess/games/*.md
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: lichess-games-*
+          path: parts
+      - name: Results of every part together
+        env:
+          BOT: ${{ inputs.bot }}
+        run: |
+          cp parts/*/*.pgn parts/*/speed-*.txt lichess/games/
+          python lichess/results.py "$BOT" && cat lichess/games/README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lichess-games
+          path: lichess/games/
