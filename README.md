@@ -128,9 +128,12 @@ Latest result:
 
 ```
 Validated puzzles: 63
-Passes:            63
-Accuracy:          100.00%
+Passes:            62
+Accuracy:          98.41%
 ```
+
+The one it misses is a mate in 2 where it plays a forced mate in 3 instead: pruning lets it
+find the longer mate first, and it stops looking once it has one.
 
 See `tests/puzzle_results.txt` for the per-puzzle log and
 `docs/RESUME_EVIDENCE.md` for the honest reading of that number.
