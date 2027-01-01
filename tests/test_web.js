@@ -7,7 +7,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const root = path.join(__dirname, "..");
-const createStrategos = require(path.join(root, "web/dist/strategos.js"));
+const createStrategos = require(path.join(root, "web/dist", process.argv[2] || "strategos.js"));
 
 function nativeSearch(fen, depth) {
   const out = execFileSync(path.join(root, "engine/engine_uci"), {

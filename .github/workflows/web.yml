@@ -39,6 +39,7 @@ jobs:
         run: |
           node tests/test_clock.js
           node tests/test_web.js
+          node tests/test_web.js strategos-basic.js
 
       - name: Play on the page in Chrome
         run: node tests/test_page.js

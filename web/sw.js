@@ -4,6 +4,7 @@
 
 const CACHE = "strategos-VERSION";
 const FILES = ["./", "index.html", "style.css", "clock.js", "app.js", "worker.js", "strategos.js", "strategos.wasm",
+  "strategos-basic.js", "strategos-basic.wasm",
   "Titans.bin", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (event) => {
