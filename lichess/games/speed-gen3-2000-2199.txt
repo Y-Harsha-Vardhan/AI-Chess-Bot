@@ -1,0 +1,6 @@
+Model name:                              Intel(R) Xeon(R) 6975P-C
+bench depth 8 nodes 573578 nps 3892632
+bench depth 8 nodes 573578 nps 3900188
+bench depth 8 nodes 573578 nps 3925885
+bench depth 8 nodes 573578 nps 3888421
+bench depth 8 nodes 573578 nps 3920000

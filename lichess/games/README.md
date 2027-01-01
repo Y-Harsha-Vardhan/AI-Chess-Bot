@@ -1,21 +1,22 @@
 # Strategos on Lichess
 
-35 rated games: 21 won, 3 drawn, 11 lost (64%). Opponents averaged 1964.
+45 rated games: 29 won, 4 drawn, 12 lost (69%). Opponents averaged 1999.
 
 | Opponents rated | Games | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|---:|
 | 1400-1599 | 5 | 5 | 0 | 0 | 100% |
 | 1800-1999 | 10 | 8 | 1 | 1 | 85% |
-| 2000-2199 | 20 | 8 | 2 | 10 | 45% |
+| 2000-2199 | 30 | 16 | 3 | 11 | 58% |
 
-These are all the games the account had played by 31 December 2026, in four sets. The first
-three were played by generation 1 and the last by generation 2, so the table above mixes
-two versions. Against bots rated 2000-2199, ten games each:
+These are all the games the account had played by 1 January 2027, in five sets. The first
+three were played by generation 1 and the others by generations 2 and 3, so the table above
+mixes three versions. Against bots rated 2000-2199, ten games each:
 
 | Version | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|
 | Generation 1 | 2 | 0 | 8 | 20% |
 | Generation 2 (`gen-2`) | 6 | 2 | 2 | 70% |
+| Generation 3 (`gen-3`) | 8 | 1 | 1 | 85% |
 
 
 1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
@@ -27,6 +28,8 @@ two versions. Against bots rated 2000-2199, ten games each:
    the clock rule was changed to save more time for long games.
 4. **Ten games against bots rated 2000-2199**, played by generation 2 on a GitHub Actions
    machine. An eleventh was cancelled because the opponent never moved.
+5. **Ten games against bots rated 2000-2199**, played by generation 3 on a GitHub Actions
+   machine.
 
 The `speed-*.txt` files have the speed of the GitHub machines.
 
@@ -75,3 +78,13 @@ so it says little about strength.
 | 2026.12.31 18:16:27 | kopyto_dev | 2101 | 2079 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/ecjOcevW) |
 | 2026.12.31 18:34:34 | willi-bot | 2052 | 2098 | White | 600+0 | won | Normal | [link](https://lichess.org/game/e1WmdhM9) |
 | 2026.12.31 18:45:55 | Athena-ChessBot | 2129 | 2111 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/8gwrJ61Z) |
+| 2026.12.31 19:10:15 | Laoch-VI | 2198 | 2128 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/IiySUnE3) |
+| 2026.12.31 19:28:22 | philidor-142M | 2162 | 2132 | White | 600+0 | won | Normal | [link](https://lichess.org/game/WxH2n5I4) |
+| 2026.12.31 19:39:07 | maello_bot | 2091 | 2147 | White | 600+0 | won | Normal | [link](https://lichess.org/game/1b9m6M8G) |
+| 2026.12.31 19:54:19 | Athena-ChessBot | 2123 | 2158 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/mxk3QF0Q) |
+| 2026.12.31 20:13:17 | Athena-ChessBot | 2117 | 2170 | White | 600+0 | won | Normal | [link](https://lichess.org/game/B9hCdySi) |
+| 2026.12.31 20:33:49 | kopyto_dev | 2081 | 2181 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/dqPwsTh8) |
+| 2026.12.31 20:51:21 | ArsBot | 2183 | 2190 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/gvowejxY) |
+| 2026.12.31 21:28:26 | stickshark99 | 2135 | 2179 | White | 600+0 | won | Normal | [link](https://lichess.org/game/187nIoCM) |
+| 2026.12.31 21:43:50 | maello_bot | 2084 | 2188 | White | 600+0 | won | Normal | [link](https://lichess.org/game/ZllGfmPf) |
+| 2026.12.31 21:52:43 | kern-0 | 2054 | 2196 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/yS73c5Jn) |
