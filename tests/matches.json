@@ -1,9 +1,73 @@
 {
   "games_per_machine": 150,
   "movetime": 50,
-  "seed": 50000,
+  "seed": 80000,
   "matches": [
-    {"name": "Gen 3 against Gen 2", "machines": 16, "new": "this", "old": "gen-2"},
-    {"name": "Gen 3 against Gen 2, 200 ms a move", "machines": 14, "new": "this", "old": "gen-2", "movetime": 200, "games": 60}
+    {
+      "name": "Reductions that grow with depth and move number",
+      "machines": 10,
+      "new": "this+LOG_REDUCTION=1",
+      "old": "this"
+    },
+    {
+      "name": "Deeper null move",
+      "machines": 10,
+      "new": "this+DEEPER_NULL=1",
+      "old": "this"
+    },
+    {
+      "name": "Pruning by whether the score is improving",
+      "machines": 10,
+      "new": "this+IMPROVING=1",
+      "old": "this"
+    },
+    {
+      "name": "Shallower without a hash move",
+      "machines": 10,
+      "new": "this+NO_HASH_MOVE=1",
+      "old": "this"
+    },
+    {
+      "name": "One ply deeper after a check",
+      "machines": 10,
+      "new": "this+CHECK_EXTENSION=1",
+      "old": "this"
+    },
+    {
+      "name": "History of replies",
+      "machines": 10,
+      "new": "this+REPLY_HISTORY=1",
+      "old": "this"
+    },
+    {
+      "name": "Singular move one ply deeper",
+      "machines": 10,
+      "new": "this+SINGULAR=1",
+      "old": "this"
+    },
+    {
+      "name": "Skipping losing captures near the horizon",
+      "machines": 10,
+      "new": "this+SKIP_LOSING=1",
+      "old": "this"
+    },
+    {
+      "name": "Skipping small captures",
+      "machines": 10,
+      "new": "this+SKIP_SMALL=1",
+      "old": "this"
+    },
+    {
+      "name": "Futility margin 60",
+      "machines": 10,
+      "new": "this+MARGIN=60",
+      "old": "this"
+    },
+    {
+      "name": "Futility margin 110",
+      "machines": 10,
+      "new": "this+MARGIN=110",
+      "old": "this"
+    }
   ]
 }

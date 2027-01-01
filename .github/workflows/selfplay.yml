@@ -43,13 +43,16 @@ jobs:
       - name: Build both engines
         run: |
           build() {  # "this" is the commit being tested; anything else is a git tag or commit
-            local source=.
-            if [ "$1" != this ]; then
+            local source=. flags=
+            if [[ "$1" == this+* ]]; then  # this+NAME=1+OTHER=2 switches ideas on
+              flags="-D${1#this+}"
+              flags="${flags//+/ -D}"
+            elif [ "$1" != this ]; then
               git fetch -q --depth 1 origin "$1"
               source="src-$2"
               git worktree add -q --detach "$source" FETCH_HEAD
             fi
-            g++ -std=c++17 -O3 -mpopcnt "$source/engine/engine_uci.cpp" -o "$2"
+            g++ -std=c++17 -O3 -mpopcnt $flags "$source/engine/engine_uci.cpp" -o "$2"
           }
           build "${{ matrix.job.new }}" new
           build "${{ matrix.job.old }}" old
