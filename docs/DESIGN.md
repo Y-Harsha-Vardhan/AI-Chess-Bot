@@ -176,7 +176,8 @@ flatter the terms a little (1,050 games each):
 | **Generation 3 against generation 2** | 2,400 | 88.0% | +345 (+328 to +365) |
 | The same with 200 ms a move | 840 | 89.5% | +373 (+342 to +408) |
 
-As before, self-play exaggerates: this is not +345 on Lichess.
+As before, self-play exaggerates: this is not +345 on Lichess. There, generation 3 scored
+8.5/10 against bots rated 2000-2199, after 2/10 and 7/10 for the first two generations.
 
 ### Evaluation terms that did not help at first
 

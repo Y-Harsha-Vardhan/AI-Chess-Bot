@@ -1,11 +1,12 @@
-These are all the games the account had played by 31 December 2026, in four sets. The first
-three were played by generation 1 and the last by generation 2, so the table above mixes
-two versions. Against bots rated 2000-2199, ten games each:
+These are all the games the account had played by 1 January 2027, in five sets. The first
+three were played by generation 1 and the others by generations 2 and 3, so the table above
+mixes three versions. Against bots rated 2000-2199, ten games each:
 
 | Version | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|
 | Generation 1 | 2 | 0 | 8 | 20% |
 | Generation 2 (`gen-2`) | 6 | 2 | 2 | 70% |
+| Generation 3 (`gen-3`) | 8 | 1 | 1 | 85% |
 
 
 1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
@@ -17,6 +18,8 @@ two versions. Against bots rated 2000-2199, ten games each:
    the clock rule was changed to save more time for long games.
 4. **Ten games against bots rated 2000-2199**, played by generation 2 on a GitHub Actions
    machine. An eleventh was cancelled because the opponent never moved.
+5. **Ten games against bots rated 2000-2199**, played by generation 3 on a GitHub Actions
+   machine.
 
 The `speed-*.txt` files have the speed of the GitHub machines.
 
