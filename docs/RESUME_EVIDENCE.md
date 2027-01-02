@@ -203,13 +203,16 @@ The games, ratings and links are in [`lichess/games/README.md`](../lichess/games
 Those were generation 1. Against bots rated 2000-2199, generation 2 scored 7 out of 10 and
 generation 3 scored 8.5 out of 10 (8 wins, 1 draw, 1 loss).
 
-**Supported wording:** "scored 8.5/10 (8 wins, 1 draw, 1 loss) in rated games against
-Lichess bots rated 2000-2199" (generation 3).
+Generation 4 then scored 42 out of 50 (35 wins, 14 draws, 1 loss) against bots rated
+2200-2499, averaging 2317.
+
+**Supported wording:** "scored 42/50 (35 wins, 14 draws, 1 loss) in rated games against
+Lichess bots rated 2200-2499" (generation 4).
 
 **Not supported:**
 
 - Any rating for Strategos itself. The account's rating is shared by all
   generations.
-- Anything about generation 4 on Lichess until its own games are in.
+- Anything about generation 4.1 on Lichess: it has not played there.
 - Strength against humans, which has not been tested.
 - The same strength in the browser, where it has less time per move.

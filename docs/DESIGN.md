@@ -224,13 +224,16 @@ Those are too close to choose from, so the best three played each other at 200 m
 | 128 (60%) against 256 | 1,300 | 51.2% | +9 (−5 to +23) |
 | 256 against 64 | 1,300 | 53.8% | +27 (+13 to +41) |
 
-The first two are a tie within the margin of error. 128 was chosen because it is half the
+The second is a tie within the margin of error. 128 was chosen because it is half the
 size and faster. The larger one saw its data only 13 times in the five hours, against 26,
 so it may have more to give.
 
 The first collection of positions was wasteful: the engine always answers a position the
 same way, and with two random opening moves about half the games started alike. Four random
 moves make 98% of the openings different.
+
+On Lichess, generation 4 scored 42/50 (35 wins, 14 draws, 1 loss) against bots rated
+2200-2499, a performance of about 2600 (95% range 2530 to 2720) on Lichess's bot scale.
 
 ### Generation 4.1: retuning the search for the network
 

@@ -1,0 +1,35 @@
+Job 1
+Model name:                              AMD EPYC 7763 64-Core Processor
+bench depth 8 nodes 435969 nps 3334397
+bench depth 8 nodes 435969 nps 3322731
+bench depth 8 nodes 435969 nps 3250776
+bench depth 8 nodes 435969 nps 3291247
+bench depth 8 nodes 435969 nps 3261819
+Job 2
+Model name:                              INTEL(R) XEON(R) PLATINUM 8573C
+bench depth 8 nodes 435969 nps 2862390
+bench depth 8 nodes 435969 nps 2885357
+bench depth 8 nodes 435969 nps 2869054
+bench depth 8 nodes 435969 nps 2841466
+bench depth 8 nodes 435969 nps 2885208
+Job 3
+Model name:                              Intel(R) Xeon(R) 6973P-C
+bench depth 8 nodes 435969 nps 4189159
+bench depth 8 nodes 435969 nps 4221355
+bench depth 8 nodes 435969 nps 4220231
+bench depth 8 nodes 435969 nps 4182524
+bench depth 8 nodes 435969 nps 4174247
+Job 4
+Model name:                              Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+bench depth 8 nodes 435969 nps 2901162
+bench depth 8 nodes 435969 nps 2944298
+bench depth 8 nodes 435969 nps 2997018
+bench depth 8 nodes 435969 nps 2973089
+bench depth 8 nodes 435969 nps 2878826
+Job 5
+Model name:                              AMD EPYC 9V74 80-Core Processor
+bench depth 8 nodes 435969 nps 4159734
+bench depth 8 nodes 435969 nps 4133283
+bench depth 8 nodes 435969 nps 4265101
+bench depth 8 nodes 435969 nps 4254544
+bench depth 8 nodes 435969 nps 4238907

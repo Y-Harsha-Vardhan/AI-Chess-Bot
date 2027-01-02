@@ -79,6 +79,9 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the reasoning behind each part.
 
 ## Strength
 
+On Lichess, generation 4 scored 42/50 (35 wins, 14 draws, 1 loss) in rated games against bots
+rated 2200-2499; see [the games](lichess/games/README.md).
+
 Generation 4.1 (the search retuned for the network) scored 64.8% against generation 4 over
 2,100 games at 50 ms per move, or +106 Elo.
 

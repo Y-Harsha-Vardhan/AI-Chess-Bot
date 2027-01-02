@@ -1,22 +1,36 @@
 # Strategos on Lichess
 
-45 rated games: 29 won, 4 drawn, 12 lost (69%). Opponents averaged 1999.
+95 rated games: 64 won, 18 drawn, 13 lost (77%). Opponents averaged 2167.
 
 | Opponents rated | Games | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|---:|
 | 1400-1599 | 5 | 5 | 0 | 0 | 100% |
 | 1800-1999 | 10 | 8 | 1 | 1 | 85% |
 | 2000-2199 | 30 | 16 | 3 | 11 | 58% |
+| 2200-2399 | 37 | 29 | 8 | 0 | 89% |
+| 2400-2599 | 13 | 6 | 6 | 1 | 69% |
 
-These are all the games the account had played by 1 January 2027, in five sets. The first
-three were played by generation 1 and the others by generations 2 and 3, so the table above
-mixes three versions. Against bots rated 2000-2199, ten games each:
+These are all the games the account had played by 2 January 2027, in six sets. The first
+three were played by generation 1 and the others by generations 2, 3 and 4, so the table above
+mixes four versions. Against bots rated 2000-2199, ten games each:
 
 | Version | Won | Drawn | Lost | Score |
 |---|---:|---:|---:|---:|
 | Generation 1 | 2 | 0 | 8 | 20% |
 | Generation 2 (`gen-2`) | 6 | 2 | 2 | 70% |
 | Generation 3 (`gen-3`) | 8 | 1 | 1 | 85% |
+
+Generation 4 (`gen-4`) played 50 games against stronger bots, rated 2200-2499:
+
+| Opponents rated | Won | Drawn | Lost | Score |
+|---|---:|---:|---:|---:|
+| 2200-2299 | 22 | 2 | 0 | 96% |
+| 2300-2399 | 7 | 6 | 0 | 77% |
+| 2400-2499 | 6 | 6 | 1 | 69% |
+| **All, averaging 2317** | **35** | **14** | **1** | **84%** |
+
+That is a performance of about 2600 on Lichess's bot scale (95% range 2530 to 2720). Two of
+the wins were on time.
 
 
 1. **Five games against bots rated 1400-1599**, played on a laptop. The plan was 10; the
@@ -30,6 +44,8 @@ mixes three versions. Against bots rated 2000-2199, ten games each:
    machine. An eleventh was cancelled because the opponent never moved.
 5. **Ten games against bots rated 2000-2199**, played by generation 3 on a GitHub Actions
    machine.
+6. **Fifty games against bots rated 2200-2499**, played by generation 4 on GitHub Actions,
+   in five linked jobs of ten.
 
 The `speed-*.txt` files have the speed of the GitHub machines.
 
@@ -88,3 +104,53 @@ so it says little about strength.
 | 2026.12.31 21:28:26 | stickshark99 | 2135 | 2179 | White | 600+0 | won | Normal | [link](https://lichess.org/game/187nIoCM) |
 | 2026.12.31 21:43:50 | maello_bot | 2084 | 2188 | White | 600+0 | won | Normal | [link](https://lichess.org/game/ZllGfmPf) |
 | 2026.12.31 21:52:43 | kern-0 | 2054 | 2196 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/yS73c5Jn) |
+| 2027.01.01 04:44:50 | JongsungKim | 2313 | 2203 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/cm59Z3Z1) |
+| 2027.01.01 05:06:05 | RastaHippo | 2306 | 2218 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/CxvwgeHJ) |
+| 2027.01.01 05:22:56 | Karpsen | 2203 | 2231 | White | 600+0 | won | Normal | [link](https://lichess.org/game/6PpnSph4) |
+| 2027.01.01 05:40:29 | Laoch-VI | 2227 | 2240 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/0HRPRY6c) |
+| 2027.01.01 06:00:07 | LingyunChess | 2483 | 2250 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/eNNysPI3) |
+| 2027.01.01 06:12:44 | aposeij | 2292 | 2255 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/8hUKpSEu) |
+| 2027.01.01 06:35:11 | thunfisch-bot | 2283 | 2266 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/2epDAHwo) |
+| 2027.01.01 06:54:01 | octarine-bot | 2411 | 2276 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/lw6DB2VD) |
+| 2027.01.01 07:14:57 | darwin-chess-bot | 2214 | 2280 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/eloH7qgo) |
+| 2027.01.01 07:37:30 | VnamebotV1 | 2414 | 2287 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/OZkNf07J) |
+| 2027.01.01 07:57:08 | TomokoNN | 2263 | 2290 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/S8yxD00v) |
+| 2027.01.01 08:09:46 | VidBot | 2300 | 2290 | White | 600+0 | won | Normal | [link](https://lichess.org/game/nZZo3DV7) |
+| 2027.01.01 08:25:03 | halcyonbot | 2209 | 2298 | White | 600+0 | won | Normal | [link](https://lichess.org/game/u8OAnuEH) |
+| 2027.01.01 08:43:24 | PonderBot | 2288 | 2304 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/he1yXsJD) |
+| 2027.01.01 08:49:36 | octarine-bot | 2411 | 2304 | White | 600+0 | won | Normal | [link](https://lichess.org/game/eqqAw1mq) |
+| 2027.01.01 09:10:39 | thunfisch-bot | 2277 | 2313 | White | 600+0 | won | Normal | [link](https://lichess.org/game/Ve9GuSLd) |
+| 2027.01.01 09:28:39 | VnamebotV1 | 2410 | 2320 | White | 600+0 | won | Time forfeit | [link](https://lichess.org/game/0BKYybIl) |
+| 2027.01.01 09:50:35 | aposeij | 2288 | 2329 | White | 600+0 | won | Normal | [link](https://lichess.org/game/ELDMV6I2) |
+| 2027.01.01 10:03:41 | ben-bot | 2428 | 2335 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/xQEI6Rn9) |
+| 2027.01.01 10:21:07 | Goldfish-Engine | 2204 | 2345 | White | 600+0 | won | Normal | [link](https://lichess.org/game/EW5yiSik) |
+| 2027.01.01 10:30:42 | sxphia | 2477 | 2349 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/A3zlGwYI) |
+| 2027.01.01 10:44:09 | RavenEngine | 2280 | 2351 | White | 600+0 | won | Normal | [link](https://lichess.org/game/IhkDcWKl) |
+| 2027.01.01 11:01:55 | Laoch-VI | 2223 | 2356 | White | 600+0 | won | Normal | [link](https://lichess.org/game/y9jfdCdx) |
+| 2027.01.01 11:19:13 | FlippersTheSeal | 2381 | 2360 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/FuKnSuoB) |
+| 2027.01.01 11:34:24 | Blobfish-Bot | 2431 | 2360 | Black | 600+0 | won | Time forfeit | [link](https://lichess.org/game/s7grcUZD) |
+| 2027.01.01 11:55:13 | PonderBot | 2290 | 2368 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/rLpNj4XO) |
+| 2027.01.01 12:01:53 | halcyonbot | 2203 | 2374 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/hcJ8dqfv) |
+| 2027.01.01 12:19:11 | halcyonbot | 2204 | 2377 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/NZrM3USj) |
+| 2027.01.01 12:32:16 | TomokoNN | 2265 | 2381 | White | 600+0 | won | Normal | [link](https://lichess.org/game/Nl1jIuxH) |
+| 2027.01.01 12:50:37 | FlippersTheSeal | 2381 | 2385 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/PZVsQkex) |
+| 2027.01.01 13:08:45 | ben-bot | 2421 | 2385 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/szdoFbWA) |
+| 2027.01.01 13:30:57 | Laoch-VI | 2230 | 2385 | White | 600+0 | won | Normal | [link](https://lichess.org/game/GUL57Gqo) |
+| 2027.01.01 13:54:06 | debzero | 2333 | 2389 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/bptx7p4p) |
+| 2027.01.01 14:15:22 | halcyonbot | 2203 | 2388 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/aFoNr7at) |
+| 2027.01.01 14:38:17 | mate1-bot | 2357 | 2391 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/BnQkNw4u) |
+| 2027.01.01 14:54:46 | Tomasdfgh | 2317 | 2390 | White | 600+0 | won | Normal | [link](https://lichess.org/game/mAUuQOCk) |
+| 2027.01.01 15:08:20 | aposeij | 2284 | 2395 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/Gbp3wU9z) |
+| 2027.01.01 15:27:44 | aposeij | 2279 | 2399 | White | 600+0 | won | Normal | [link](https://lichess.org/game/Wz3jwzts) |
+| 2027.01.01 15:44:13 | sxphia | 2476 | 2402 | Black | 600+0 | lost | Normal | [link](https://lichess.org/game/stqcHj94) |
+| 2027.01.01 16:07:42 | likeawizard-bot | 2466 | 2398 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/7Lsayswg) |
+| 2027.01.01 16:30:59 | Tomasdfgh | 2317 | 2405 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/4Ou4HxPY) |
+| 2027.01.01 16:43:15 | darwin-chess-bot | 2206 | 2410 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/qLD82xxT) |
+| 2027.01.01 17:02:25 | Traductus_Chess_Bot | 2315 | 2413 | Black | 600+0 | drew | Normal | [link](https://lichess.org/game/ARJuethQ) |
+| 2027.01.01 17:18:26 | Goldfish-Engine | 2214 | 2411 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/XBCTr7mj) |
+| 2027.01.01 17:30:35 | GNUPassant | 2337 | 2414 | Black | 600+0 | won | Normal | [link](https://lichess.org/game/cAN8LNu6) |
+| 2027.01.01 17:46:57 | bot64jaques | 2384 | 2419 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/a6Ub3GiP) |
+| 2027.01.01 18:12:04 | chiral_ebt | 2430 | 2418 | White | 600+0 | won | Normal | [link](https://lichess.org/game/rkjdlR36) |
+| 2027.01.01 18:31:42 | JongsungKim | 2304 | 2424 | White | 600+0 | won | Normal | [link](https://lichess.org/game/svz6egBp) |
+| 2027.01.01 18:49:56 | Karpsen | 2200 | 2428 | White | 600+0 | won | Normal | [link](https://lichess.org/game/cusVSgL4) |
+| 2027.01.01 19:01:58 | Blobfish-Bot | 2428 | 2430 | White | 600+0 | drew | Normal | [link](https://lichess.org/game/Bb5KkrH9) |

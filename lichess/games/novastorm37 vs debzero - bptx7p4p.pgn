@@ -1,0 +1,125 @@
+[Event "rated rapid game"]
+[Site "https://lichess.org/game/bptx7p4p"]
+[Date "2027.01.01"]
+[Round "-"]
+[White "novastorm37"]
+[Black "debzero"]
+[Result "1/2-1/2"]
+[GameId "bptx7p4p"]
+[UTCDate "2027.01.01"]
+[UTCTime "13:54:06"]
+[WhiteElo "2389"]
+[BlackElo "2333"]
+[WhiteRatingDiff "-1"]
+[BlackRatingDiff "+1"]
+[WhiteTitle "BOT"]
+[BlackTitle "BOT"]
+[Variant "Standard"]
+[TimeControl "600+0"]
+[ECO "D43"]
+[Opening "Semi-Slav Defense"]
+[Termination "Normal"]
+
+1. d4 { [%clk 0:10:00] } 1... d5 { [%clk 0:10:00] } 2. c4 { [%clk 0:10:00] }
+2... c6 { [%clk 0:09:36] } 3. Nc3 { [%clk 0:10:00] } 3... Nf6
+{ [%clk 0:09:13] } 4. Nf3 { [%clk 0:10:00] } 4... e6 { [%clk 0:08:51] } 5. Qb3
+{ [%clk 0:09:59] } 5... dxc4 { [%clk 0:08:29] } 6. Qxc4 { [%clk 0:09:59] } 6...
+b5 { [%clk 0:08:09] } 7. Qd3 { [%clk 0:09:59] } 7... Nbd7 { [%clk 0:07:49] } 8.
+Bg5 { [%clk 0:09:59] } 8... Bb7 { [%clk 0:07:31] } 9. g3 { [%clk 0:09:45] } (
+9. g3 b4 10. Ne4 c5 11. Bxf6 gxf6 12. dxc5 Qa5 13. Nd6+ Bxd6 14. cxd6 O-O 15.
+Qd2 Rfd8 { [%eval 0.02,16] } ) 9... a6 { [%clk 0:07:13] } 10. Bg2
+{ [%clk 0:09:36] } ( 10. Bg2 c5 11. O-O c4 12. Qe3 Be7 { [%eval -0.28,16] } )
+10... c5 { [%clk 0:06:55] } 11. dxc5 { [%clk 0:09:26] } ( 11. dxc5 Bxc5 12. O-O
+O-O 13. Nd2 Bxg2 14. Kxg2 Be7 15. a4 b4 16. Nce4 { [%eval -0.22,15] } ) 11...
+Bxc5 { [%clk 0:06:39] } 12. O-O { [%clk 0:09:06] } ( 12. O-O h6 13. Bxf6
+{ [%eval -0.34,16] } ) 12... O-O { [%clk 0:06:23] } 13. Ne5 { [%clk 0:08:53] }
+( 13. Ne5 Bxg2 14. Nxd7 Qxd7 15. Qxd7 Nxd7 16. Kxg2 Rfc8 17. a4 b4
+{ [%eval -0.42,16] } ) 13... Bxg2 { [%clk 0:06:07] } 14. Nxd7
+{ [%clk 0:08:37] } ( 14. Nxd7 Qxd7 15. Qxd7 Nxd7 16. Kxg2 Rfc8 17. Rac1 Bf8 18.
+Bf4 h6 19. Rfd1 Nb6 20. Ne4 { [%eval -0.26,18] } ) 14... Bxf1
+{ [%clk 0:05:53] } 15. Bxf6 { [%clk 0:08:26] } ( 15. Bxf6 gxf6 16. Kxf1 Be7 17.
+Rd1 b4 18. Ne4 f5 19. Nxf8 Qxd3 20. exd3 Kxf8 21. Nd2 Rc8 22. Nc4 Rc5 23. Rc1
+a5 { [%eval -0.20,18] } ) 15... gxf6 { [%clk 0:05:39] } 16. Kxf1
+{ [%clk 0:08:10] } ( 16. Kxf1 Be7 17. Rd1 Ra7 18. Nxf8 Qxd3 19. exd3 Kxf8 20.
+Ne2 Rc7 21. Rc1 { [%eval -0.24,18] } ) 16... Rc8 { [%clk 0:05:23] } 17. Rd1
+{ [%clk 0:07:59] } ( 17. Rd1 Bb4 18. Ne4 Be7 19. Qe3 Kg7 20. Rd2 f5 21. Nxf8
+Qxf8 22. Ng5 Qe8 23. Qd4+ Kg8 { [%eval 0.08,17] } ) 17... Be7
+{ [%clk 0:05:10] } 18. Qe3 { [%clk 0:07:51] } ( 18. Qe3 f5 19. Nxf8 Qxf8 20.
+Qa7 Rd8 21. Rd3 { [%eval 0.29,17] } ) 18... Qc7 { [%clk 0:04:58] } 19. Nd5
+{ [%clk 0:07:38] } ( 19. Nd5 exd5 20. Qxe7 Qd8 21. Qxf8+ Qxf8 22. Nxf8 Kxf8 23.
+Rxd5 Rc1+ 24. Kg2 Rc2 25. Rd6 a5 26. b3 Rxa2 27. Rb6 a4 28. Rxb5
+{ [%eval 0.56,19] } ) 19... exd5 { [%clk 0:04:46] } 20. Qxe7 { [%clk 0:07:31] }
+( 20. Qxe7 Qd8 21. Qxf8+ Qxf8 22. Nxf8 Kxf8 23. Rxd5 Rc1+ 24. Kg2 Rc2 25. Rd6
+Rxb2 26. Rxa6 Rxe2 27. Rb6 Rxa2 28. Rxb5 Ra8 { [%eval 0.54,20] } ) 20... Qd8
+{ [%clk 0:04:35] } 21. Qxf8+ { [%clk 0:07:22] } ( 21. Qxf8+ Qxf8 22. Nxf8 Kxf8
+23. Rd2 Ke7 { [%eval 0.40,20] } ) 21... Qxf8 { [%clk 0:04:21] } 22. Nxf8
+{ [%clk 0:07:13] } ( 22. Nxf8 Kxf8 23. Rxd5 Rc1+ 24. Kg2 Rc2 25. Rd8+ Kg7 26.
+Ra8 Rxe2 27. a3 { [%eval 0.52,19] } ) 22... Kxf8 { [%clk 0:04:10] } 23. Rd2
+{ [%clk 0:06:49] } ( 23. Rd2 Rc5 24. e3 Ke7 25. Ke2 Ke6 26. Kd1 Ke5
+{ [%eval 0.40,18] } ) 23... Ke7 { [%clk 0:04:00] } 24. Rxd5 { [%clk 0:06:42] }
+( 24. Rxd5 Rc1+ 25. Kg2 Rc2 26. Rd3 Rxe2 27. Ra3 Rxb2 { [%eval 0.32,17] } )
+24... Rc1+ { [%clk 0:03:51] } 25. Kg2 { [%clk 0:06:30] } ( 25. Kg2 Rc2 26. Rd3
+Rxe2 27. Ra3 Rxb2 28. Rxa6 b4 29. a4 Ra2 30. a5 { [%eval 0.43,19] } ) 25... Rc2
+{ [%clk 0:03:41] } 26. Rd3 { [%clk 0:06:20] } ( 26. Rd3 Rxe2 27. Ra3
+{ [%eval 0.43,18] } ) 26... Rxb2 { [%clk 0:03:31] } 27. Ra3 { [%clk 0:06:09] }
+( 27. Ra3 Rxe2 28. Rxa6 b4 29. g4 { [%eval 0.49,18] } ) 27... Rxe2
+{ [%clk 0:03:22] } 28. Rxa6 { [%clk 0:05:59] } ( 28. Rxa6 Kf8 29. a3 Ra2
+{ [%eval 0.49,17] } ) 28... Rb2 { [%clk 0:03:14] } 29. g4 { [%clk 0:05:52] } (
+29. g4 b4 30. Kg3 Kf8 31. h4 Kg7 32. f3 Rc2 33. Rb6 Rc4 34. h5 h6 35. Rb5 Kf8
+36. Rb7 Kg7 { [%eval 0.51,16] } ) 29... b4 { [%clk 0:03:06] } 30. Kg3
+{ [%clk 0:05:41] } ( 30. Kg3 Kf8 31. h4 Kg7 { [%eval 0.51,17] } ) 30... b3
+{ [%clk 0:02:59] } 31. axb3 { [%clk 0:05:36] } ( 31. axb3 Rxb3+ 32. f3 h6 33.
+h4 Rb5 34. h5 Rb3 35. Rc6 Rb8 36. Kf4 Rb4+ { [%eval 0.62,18] } ) 31... Rxb3+
+{ [%clk 0:02:49] } 32. f3 { [%clk 0:05:25] } ( 32. f3 Rb8 33. h4 h6 34. h5 Rd8
+35. Rb6 Rd4 36. Kf2 Rd3 { [%eval 0.64,18] } ) 32... Rb2 { [%clk 0:02:43] } 33.
+h3 { [%clk 0:05:16] } ( 33. h3 Rb8 34. Kh4 Rb3 { [%eval 0.61,17] } ) 33... Rb1
+{ [%clk 0:02:36] } 34. Ra8 { [%clk 0:05:10] } ( 34. Ra8 f5 35. Rh8 fxg4 36.
+fxg4 f5 37. Rxh7+ Kf6 38. Rh6+ Kg7 39. g5 { [%eval 1.21,17] } ) 34... f5
+{ [%clk 0:02:30] } 35. Rh8 { [%clk 0:05:01] } ( 35. Rh8 fxg4 36. fxg4 Rb3+ 37.
+Kh4 Kf6 38. Rxh7 Kg6 39. Rh5 f6 40. Rf5 Re3 41. Rf4 { [%eval 1.18,18] } ) 35...
+fxg4 { [%clk 0:02:24] } 36. fxg4 { [%clk 0:04:54] } ( 36. fxg4 Kf6 37. Rxh7
+Rb3+ 38. Kh4 Kg6 39. Rh5 f6 40. Rf5 Rc3 41. Rd5 Re3 42. Rd6 { [%eval 1.22,18] }
+) 36... Kf6 { [%clk 0:02:18] } 37. Rxh7 { [%clk 0:04:46] } ( 37. Rxh7 Rb3+ 38.
+Kh4 Kg6 39. Rh5 Rf3 40. Rg5+ Kf6 41. Ra5 Kg6 42. Rd5 Kg7 43. Rf5 Re3 44. Rf2
+{ [%eval 1.24,18] } ) 37... Kg6 { [%clk 0:02:13] } 38. Rh5 { [%clk 0:04:40] } (
+38. Rh5 Rb3+ 39. Kh4 f6 40. Rf5 { [%eval 1.24,19] } ) 38... Rb3+
+{ [%clk 0:02:07] } 39. Kh4 { [%clk 0:04:33] } ( 39. Kh4 f6 40. Rf5 Kg7 41. Rf2
+Kg6 42. Rf1 Kg7 { [%eval 1.24,19] } ) 39... Kg7 { [%clk 0:02:02] } 40. Rg5+
+{ [%clk 0:04:13] } ( 40. Rg5+ Kh6 41. Rd5 Kg6 42. Rd4 Rf3 43. Rd6+ f6 44. Rd5
+{ [%eval 1.23,19] } ) 40... Kf8 { [%clk 0:01:57] } 41. Rf5 { [%clk 0:04:08] } (
+41. Rf5 Kg7 42. g5 Kg6 43. Rf6+ Kg7 44. Kg4 Rb4+ 45. Rf4 Rb1 46. h4 Rg1+
+{ [%eval 1.30,19] } ) 41... Kg7 { [%clk 0:01:53] } 42. g5 { [%clk 0:04:00] } (
+42. g5 Rb1 43. Kg4 Rg1+ 44. Kh5 Rg3 45. h4 Rg1 46. Rf4 Rh1 47. Rf6 Rb1 48. Rf2
+Rg1 49. Rf5 Rh1 { [%eval 1.34,20] } ) 42... Rb4+ { [%clk 0:01:48] } 43. Kh5
+{ [%clk 0:03:55] } ( 43. Kh5 Rb1 44. h4 Rb2 45. Rf4 Rg2 46. Rf6 Rh2 47. Rf1 Rg2
+48. Rf4 Rb2 49. Kg4 Rg2+ 50. Kf5 { [%eval 1.33,20] } ) 43... Rb3
+{ [%clk 0:01:44] } 44. h4 { [%clk 0:03:49] } ( 44. h4 Rb1 45. Rf3 Rg1 46. Rf4
+Rg3 47. Rf2 Rg1 48. Rf6 { [%eval 1.24,20] } ) 44... Rb4 { [%clk 0:01:40] } 45.
+Rf2 { [%clk 0:03:40] } ( 45. Rf2 Rc4 46. Rf3 Kg8 47. Rd3 Kg7 48. Rd7 Rc1 49.
+Ra7 Rg1 50. Ra4 { [%eval 1.24,20] } ) 45... Rc4 { [%clk 0:01:36] } 46. Rf3
+{ [%clk 0:03:31] } ( 46. Rf3 Rb4 47. Rf5 Rc4 48. Rb5 Rd4 49. Rb8 Rc4 50. Rb7
+Kg8 51. Rd7 { [%eval 1.24,20] } ) 46... Ra4 { [%clk 0:01:29] } 47. Rg3
+{ [%clk 0:03:26] } ( 47. Rg3 Ra8 48. Rd3 Ra4 49. Rd2 Rb4 50. Rd6
+{ [%eval 1.24,19] } ) 47... Rc4 { [%clk 0:01:26] } 48. Rg4 { [%clk 0:03:23] } (
+48. Rg4 Rc5 49. Rf4 Rc1 50. Kg4 Rg1+ 51. Kf5 Rh1 52. Rd4 Kg8 53. Kg4
+{ [%eval 1.26,19] } ) 48... Rxg4 { [%clk 0:01:22] } 49. Kxg4 { [%clk 0:03:22] }
+( 49. Kxg4 f6 50. Kf5 fxg5 51. hxg5 Kf7 52. g6+ Kg7 53. Kg5 Kg8 54. Kg4 Kg7 55.
+Kh5 Kg8 { [%eval 2.45,32] } ) 49... f6 { [%clk 0:01:22] } 50. Kf5
+{ [%clk 0:03:21] } ( 50. Kf5 fxg5 51. hxg5 Kf7 52. g6+ Kg7 53. Kg5 Kg8 54. Kh4
+{ [%eval 2.45,32] } ) 50... fxg5 { [%clk 0:01:22] } 51. hxg5 { [%clk 0:03:07] }
+( 51. hxg5 { [%eval 2.45,30] } ) 51... Kf7 { [%clk 0:01:22] } 52. Ke4
+{ [%clk 0:02:53] } ( 52. Ke4 Kg7 53. Ke5 Kg6 54. Kf4 Kg7 { [%eval 0.00,29] } )
+52... Kg8 { [%clk 0:01:22] } 53. g6 { [%clk 0:02:52] } ( 53. g6
+{ [%eval 0.00,32] } ) 53... Kh8 { [%clk 0:01:22] } 54. Kf4 { [%clk 0:02:52] } (
+54. Kf4 Kg8 55. Kg5 Kg7 56. Kh5 Kg8 57. Kh4 Kh8 { [%eval 0.00,32] } ) 54... Kg8
+{ [%clk 0:01:22] } 55. Ke5 { [%clk 0:02:51] } ( 55. Ke5 Kg7 56. Kf5
+{ [%eval 0.00,32] } ) 55... Kg7 { [%clk 0:01:22] } 56. Kf5 { [%clk 0:02:51] } (
+56. Kf5 Kg8 57. Ke5 { [%eval 0.00,32] } ) 56... Kg8 { [%clk 0:01:22] } 57. Ke6
+{ [%clk 0:02:51] } ( 57. Ke6 Kg7 58. Kf5 { [%eval 0.00,32] } ) 57... Kg7
+{ [%clk 0:01:22] } 58. Kf5 { [%clk 0:02:51] } ( 58. Kf5 { [%eval 0.00,32] } )
+58... Kg8 { [%clk 0:01:22] } 59. Kf6 { [%clk 0:02:51] } ( 59. Kf6 Kh8 60. Ke5
+Kg7 { [%eval 0.00,32] } ) 59... Kh8 { [%clk 0:01:22] } 60. g7+
+{ [%clk 0:02:51] } ( 60. g7+ Kg8 61. Kg6 { [%eval 0.00,32] } ) 60... Kg8
+{ [%clk 0:01:22] } 61. Kg6 { [%clk 0:02:50] } ( 61. Kg6 { [%eval 0.00,32] } )
+1/2-1/2
+
